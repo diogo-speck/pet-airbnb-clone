@@ -1,72 +1,16 @@
-import { NextResponse } from "next/server";
+/**
+ * Legacy API isolated from the static Space build: the demo keeps its data
+ * in the browser, so there is no server endpoint to call.
+ */
+export const dynamic = "force-static";
 
-import getCurrentUser from "@/app/actions/getCurrentUser";
-import prisma from "@/app/libs/prismadb";
-
-interface IParams {
-  listingId?: string;
+export function GET() {
+  return Response.json(
+    { error: "API legada indisponível na versão estática do Colo." },
+    { status: 410 },
+  );
 }
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<IParams> }
-) {
-  const currentUser = await getCurrentUser();
-
-  if (!currentUser) {
-    return NextResponse.error();
-  }
-
-  const { listingId } = await params;
-
-  if (!listingId || typeof listingId !== "string") {
-    throw new Error("Invalid ID");
-  }
-
-  const favoriteIds = [...(currentUser.favoriteIds || [])];
-
-  favoriteIds.push(listingId);
-
-  const user = await prisma.user.update({
-    where: {
-      id: currentUser.id,
-    },
-    data: {
-      favoriteIds,
-    },
-  });
-
-  return NextResponse.json(user);
-}
-
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<IParams> }
-) {
-  const currentUser = await getCurrentUser();
-
-  if (!currentUser) {
-    return NextResponse.error();
-  }
-
-  const { listingId } = await params;
-
-  if (!listingId || typeof listingId !== "string") {
-    throw new Error("Invalid ID");
-  }
-
-  let favoriteIds = [...(currentUser.favoriteIds || [])];
-
-  favoriteIds = favoriteIds.filter((id) => id !== listingId);
-
-  const user = await prisma.user.update({
-    where: {
-      id: currentUser.id,
-    },
-    data: {
-      favoriteIds,
-    },
-  });
-
-  return NextResponse.json(user);
+export function generateStaticParams() {
+  return [{ listingId: "legado" }];
 }

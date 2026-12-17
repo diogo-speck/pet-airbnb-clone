@@ -9,7 +9,7 @@ import {
   LuStar,
 } from "react-icons/lu";
 
-import { SERVICE_META, type PetListing } from "./data";
+import { SERVICE_META, listingHref, type PetListing } from "./data";
 import { brl } from "./format";
 import HeartButton from "./HeartButton";
 
@@ -31,7 +31,7 @@ const ListingCard: React.FC<ListingCardProps> = ({ data }) => {
   return (
     <article className="group relative col-span-1">
       <Link
-        href={`/listings/${data.id}`}
+        href={listingHref(data.id)}
         aria-label={`Ver ${data.title}`}
         className="absolute inset-0 z-10 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-4"
       />

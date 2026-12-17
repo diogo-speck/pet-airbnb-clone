@@ -12,6 +12,7 @@ import {
 import toast from "react-hot-toast";
 
 import { useDemo } from "@/app/components/pet/DemoProvider";
+import { listingHref } from "@/app/components/pet/data";
 import {
   brl,
   formatRangeLong,
@@ -46,7 +47,7 @@ const TripsClient = () => {
             Suas reservas
           </p>
           <h1 className="mt-2 font-display text-[38px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[46px]">
-            Minhas viagens
+            Minhas reservas
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
             Tudo o que está marcado para o seu pet. As reservas ficam salvas
@@ -77,7 +78,7 @@ const TripsClient = () => {
             <LuPawPrint size={28} aria-hidden="true" />
           </span>
           <h2 className="mt-5 font-display text-[32px] font-semibold tracking-[-0.02em] text-ink">
-            Nenhuma viagem marcada. Ainda.
+            Nenhuma reserva marcada. Ainda.
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
             Escolha um lugar com cara de casa, veja as datas livres e faça a
@@ -110,7 +111,7 @@ const TripsClient = () => {
               >
                 <div className="flex h-full flex-col sm:flex-row">
                   <Link
-                    href={`/listings/${listing.id}`}
+                    href={listingHref(listing.id)}
                     aria-label={`Ver ${listing.title}`}
                     className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-sand sm:aspect-auto sm:w-[210px]"
                   >
@@ -136,7 +137,7 @@ const TripsClient = () => {
                       )}
                     </div>
 
-                    <Link href={`/listings/${listing.id}`}>
+                    <Link href={listingHref(listing.id)}>
                       <h2 className="mt-3 font-display text-[25px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink transition hover:text-coral">
                         {listing.title}
                       </h2>
@@ -200,7 +201,7 @@ const TripsClient = () => {
                         ) : (
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
                             <Link
-                              href={`/listings/${listing.id}`}
+                              href={listingHref(listing.id)}
                               className="inline-flex h-10 items-center rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"
                             >
                               Ver espaço

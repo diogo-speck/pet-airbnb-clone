@@ -1,34 +1,16 @@
-import { NextResponse } from "next/server";
+/**
+ * Legacy API isolated from the static Space build: the demo keeps its data
+ * in the browser, so there is no server endpoint to call.
+ */
+export const dynamic = "force-static";
 
-import getCurrentUser from "@/app/actions/getCurrentUser";
-import prisma from "@/app/libs/prismadb";
-
-interface IListingParams {
-  listingId?: string;
+export function GET() {
+  return Response.json(
+    { error: "API legada indisponível na versão estática do Colo." },
+    { status: 410 },
+  );
 }
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<IListingParams> }
-) {
-  const currentUser = await getCurrentUser();
-
-  if (!currentUser) {
-    return NextResponse.error();
-  }
-
-  const { listingId } = await params;
-
-  if (!listingId || typeof listingId !== "string") {
-    throw new Error("Invalid ID");
-  }
-
-  const listing = await prisma.listing.deleteMany({
-    where: {
-      id: listingId,
-      userId: currentUser.id,
-    },
-  });
-
-  return NextResponse.json(listing);
+export function generateStaticParams() {
+  return [{ listingId: "legado" }];
 }

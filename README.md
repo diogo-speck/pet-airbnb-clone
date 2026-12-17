@@ -15,12 +15,13 @@ pnpm dev
 
 Abra `http://localhost:3000`.
 
-Para conferir a versão de produção:
+Para gerar a versão estática (Space/demo navegável, sem servidor):
 
 ```bash
 pnpm build
-pnpm start
 ```
+
+A saída fica em `out/` e pode ser servida por qualquer hospedagem estática. Os 11 lugares conhecidos são pré-gerados; um espaço publicado em "Seja anfitrião" usa a rota cliente `/listings/local?id=...`, pois ele só existe no navegador.
 
 ## O que dá para fazer na demonstração
 
@@ -29,20 +30,20 @@ pnpm start
 - **Filtrar** por serviço e perfil: hospedagem, creche, passeio, visita em casa, casas com quintal, só gatos e cães grandes.
 - **Ver detalhes** de cada lugar: galeria com lightbox, anfitrião, comodidades, mapa ilustrado, avaliações e calendário com datas já ocupadas bloqueadas.
 - **Reservar** escolhendo datas e quantidade de pets. O total mostra o preço por unidade e a taxa de serviço de 10%.
-- **Gerenciar viagens** em `/viagens`: a reserva inicial é uma demonstração e pode ser cancelada; novas reservas entram no topo da lista.
+- **Gerenciar reservas** em `/reservas` (a rota antiga `/viagens` redireciona para ela): a reserva inicial é uma demonstração e pode ser cancelada; novas reservas entram no topo da lista.
 - **Salvar favoritos** pelo coração dos cartões e revisar em `/favoritos`.
 - **Publicar um espaço** em "Seja anfitrião": escolha o serviço, cidade, texto, preço, capacidade, pets aceitos, quintal e uma foto de capa. O novo lugar entra na grade e ganha página própria.
 - **Tema responsivo** para celular, tablet e desktop, com navegação por teclado e foco visível.
 
 ### Onde os dados ficam
 
-Favoritos, viagens e espaços publicados ficam em `localStorage`, na chave `colo-demo-v1`. Nada é enviado a um servidor. Para voltar ao estado inicial, apague essa chave no console do navegador:
+Favoritos, reservas e espaços publicados ficam em `localStorage`, na chave `colo-demo-v1`. Nada é enviado a um servidor. Para voltar ao estado inicial, apague essa chave no console do navegador:
 
 ```js
 localStorage.removeItem("colo-demo-v1");
 ```
 
-O estado inicial traz dois favoritos e uma viagem de demonstração em Florianópolis. As avaliações, os anfitriões e os preços são fictícios; reservas, pagamentos e avaliações são simulados.
+O estado inicial traz dois favoritos e uma reserva de demonstração em Florianópolis. As avaliações, os anfitriões e os preços são fictícios; reservas, pagamentos e avaliações são simulados.
 
 ## Rotas novas
 
@@ -50,10 +51,10 @@ O estado inicial traz dois favoritos e uma viagem de demonstração em Florianó
 | :--- | :--- |
 | `/` | Página inicial, categorias, grade de resultados, como funciona, chamada para anfitriões e depoimentos |
 | `/listings/[listingId]` | Detalhes do lugar, galeria, avaliações e reserva |
-| `/viagens` | Reservas do tutor, com cancelamento |
+| `/reservas` | Minhas reservas, com cancelamento (`/viagens` redireciona para cá) |
 | `/favoritos` | Lugares salvos |
 
-As rotas antigas (`/trips`, `/favorites`, `/reservations`, `/properties` e as APIs em `/api/*`) continuam no repositório para referência e para a suíte de testes existente. Elas dependem do backend original com MongoDB, NextAuth e Cloudinary e não fazem parte do fluxo demonstrável.
+Nesta branch estática, as rotas antigas (`/trips`, `/favorites`, `/reservations`, `/properties`) só redirecionam para a demo atual, e as APIs legadas em `/api/*` respondem que estão indisponíveis. O código legado continua no repositório para referência, isolado do build, dos tipos e do lint; ele não faz parte do fluxo demonstrável nem exige banco, login ou variáveis de ambiente.
 
 ## Estrutura principal
 
@@ -61,7 +62,7 @@ As rotas antigas (`/trips`, `/favorites`, `/reservations`, `/properties` e as AP
 app/
 ├── components/pet/        # UI e dados da demo (data, DemoProvider, busca, anfitrião, cartões, rodapé)
 ├── listings/[listingId]/  # Página de detalhes (PetListingClient, galeria e reserva)
-├── viagens/               # Minhas viagens
+├── reservas/              # Minhas reservas
 ├── favoritos/             # Favoritos
 ├── hooks/usePetUI.ts      # Stores Zustand dos modais de busca e anfitrião
 ├── layout.tsx             # Fontes, provider, navbar, modais e rodapé
@@ -77,8 +78,8 @@ public/images/
 | Comando | O que faz |
 | :--- | :--- |
 | `pnpm dev` | Servidor de desenvolvimento |
-| `pnpm build` | Gera o Prisma Client e compila a aplicação |
-| `pnpm start` | Sobe a versão de produção |
+| `pnpm build` | Exporta a demo estática para `out/` |
+| `pnpm start` | Servidor Next (não é necessário para a saída estática) |
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Gera os tipos das rotas e roda o TypeScript |
 | `pnpm test` | Vitest (28 arquivos, 224 testes) |

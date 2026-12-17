@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Fraunces, Nunito } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 
@@ -21,7 +22,6 @@ const fraunces = Fraunces({
   display: "swap",
 });
 
-export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Colo | Hospedagem pet com cara de casa",
@@ -53,9 +53,13 @@ export default function RootLayout({
               },
             }}
           />
-          <SearchModal />
+          <Suspense fallback={null}>
+            <SearchModal />
+          </Suspense>
           <HostModal />
-          <PetNavbar />
+          <Suspense fallback={null}>
+            <PetNavbar />
+          </Suspense>
           <main className="min-h-[70vh] pt-[72px]">{children}</main>
           <PetFooter />
         </DemoProvider>

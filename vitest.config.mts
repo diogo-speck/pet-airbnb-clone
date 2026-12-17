@@ -32,6 +32,7 @@ export default defineConfig({
         "app/**/*.css",
         "app/components/pet/**",
         "app/favoritos/**",
+        "app/reservas/**",
         "app/viagens/**",
         "app/listings/[listingId]/PetListingClient.tsx",
         "app/hooks/usePetUI.ts",

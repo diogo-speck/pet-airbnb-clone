@@ -18,6 +18,7 @@ import { useDemo } from "./DemoProvider";
 import {
   DESTINATIONS,
   SERVICE_META,
+  listingHref,
   type PetListing,
   type ServiceId,
   type SpeciesId,
@@ -234,7 +235,7 @@ const HostDialog = () => {
     addListing(listing);
     close();
     toast.success("Seu espaço está no ar!");
-    router.push(`/listings/${listing.id}`);
+    router.push(listingHref(listing.id));
   };
 
   const canToggleYard = service === "hospedagem" || service === "creche";

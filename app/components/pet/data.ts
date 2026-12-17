@@ -1070,3 +1070,18 @@ export function sortListings(
       b.rating - a.rating,
   );
 }
+
+
+/** Ids that exist at build time and get their own pre-rendered page. */
+export const STATIC_LISTING_IDS = new Set(PET_LISTINGS.map((item) => item.id));
+
+/**
+ * Link to a listing detail. Known listings have a pre-rendered static page;
+ * a place published in the browser ("Seja anfitrião") only exists in
+ * localStorage, so it uses the generic client route with the id in the query.
+ */
+export function listingHref(id: string): string {
+  return STATIC_LISTING_IDS.has(id)
+    ? `/listings/${id}`
+    : `/listings/local?id=${encodeURIComponent(id)}`;
+}

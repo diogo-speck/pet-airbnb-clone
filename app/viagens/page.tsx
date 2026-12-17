@@ -1,12 +1,6 @@
-import TripsClient from "./TripsClient";
+import { redirect } from "next/navigation";
 
-export const metadata = {
-  title: "Minhas viagens | Colo",
-  description: "Veja e gerencie as reservas do seu pet no Colo.",
-};
-
-const TripsPage = () => {
-  return <TripsClient />;
-};
-
-export default TripsPage;
+/** Compatibilidade: a rota antiga aponta para Minhas reservas. */
+export default function ViagensRedirectPage() {
+  redirect("/reservas");
+}

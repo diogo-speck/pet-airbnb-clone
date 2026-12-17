@@ -1,0 +1,230 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+  LuArrowRight,
+  LuCalendarDays,
+  LuCheck,
+  LuPawPrint,
+} from "react-icons/lu";
+import toast from "react-hot-toast";
+
+import { useDemo } from "@/app/components/pet/DemoProvider";
+import {
+  brl,
+  formatRangeLong,
+} from "@/app/components/pet/format";
+import useScrollToTop from "@/app/hooks/useScrollToTop";
+
+const TripsClient = () => {
+  useScrollToTop();
+  const { trips, cancelTrip, findListing, ready } = useDemo();
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const ordered = useMemo(
+    () =>
+      [...trips].sort(
+        (a, b) =>
+          new Date(a.startDate).getTime() - new Date(b.startDate).getTime(),
+      ),
+    [trips],
+  );
+
+  const onConfirmCancel = (tripId: string) => {
+    cancelTrip(tripId);
+    setConfirming(null);
+    toast.success("Reserva cancelada. As datas ficaram livres de novo.");
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-[1160px] px-5 pb-4 pt-8 sm:px-8 md:pt-12 lg:px-10">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-coral-dark">
+            Suas reservas
+          </p>
+          <h1 className="mt-2 font-display text-[38px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[46px]">
+            Minhas viagens
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
+            Tudo o que está marcado para o seu pet. As reservas ficam salvas
+            neste navegador.
+          </p>
+        </div>
+        <Link
+          href="/#resultados"
+          className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-ink/15 bg-white px-5 py-3 text-sm font-extrabold text-ink transition hover:border-ink/35 sm:self-auto"
+        >
+          Explorar mais lugares
+          <LuArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
+
+      {!ready ? (
+        <div className="mt-9 grid gap-5 xl:grid-cols-2">
+          {[0, 1].map((item) => (
+            <div
+              key={item}
+              className="h-[320px] animate-pulse rounded-[28px] border border-line bg-sand/60"
+            />
+          ))}
+        </div>
+      ) : ordered.length === 0 ? (
+        <div className="mt-9 rounded-[2rem] border border-line bg-white px-6 py-14 text-center sm:px-10">
+          <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-coral-soft text-coral-dark">
+            <LuPawPrint size={28} aria-hidden="true" />
+          </span>
+          <h2 className="mt-5 font-display text-[32px] font-semibold tracking-[-0.02em] text-ink">
+            Nenhuma viagem marcada. Ainda.
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
+            Escolha um lugar com cara de casa, veja as datas livres e faça a
+            primeira reserva do seu pet.
+          </p>
+          <Link
+            href="/#resultados"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-coral px-6 py-3 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+          >
+            Encontrar um lugar
+            <LuArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-9 grid gap-5 xl:grid-cols-2">
+          {ordered.map((trip) => {
+            const listing = findListing(trip.listingId);
+
+            if (!listing) {
+              return null;
+            }
+
+            const start = new Date(trip.startDate);
+            const end = new Date(trip.endDate);
+
+            return (
+              <article
+                key={trip.id}
+                className="overflow-hidden rounded-[28px] border border-line bg-white shadow-[0_10px_32px_rgba(34,48,42,0.06)]"
+              >
+                <div className="flex h-full flex-col sm:flex-row">
+                  <Link
+                    href={`/listings/${listing.id}`}
+                    aria-label={`Ver ${listing.title}`}
+                    className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-sand sm:aspect-auto sm:w-[210px]"
+                  >
+                    <Image
+                      src={listing.images[0] || "/images/pet/hero.jpg"}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 100vw, 220px"
+                      className="object-cover transition duration-500 hover:scale-105"
+                    />
+                  </Link>
+
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-sage px-2.5 py-1 text-[11px] font-extrabold text-moss">
+                        <LuCheck size={12} strokeWidth={3} aria-hidden="true" />
+                        Confirmada
+                      </span>
+                      {trip.demo && (
+                        <span className="rounded-full bg-sun/35 px-2.5 py-1 text-[11px] font-extrabold text-ink">
+                          Reserva de demonstração
+                        </span>
+                      )}
+                    </div>
+
+                    <Link href={`/listings/${listing.id}`}>
+                      <h2 className="mt-3 font-display text-[25px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink transition hover:text-coral">
+                        {listing.title}
+                      </h2>
+                    </Link>
+                    <p className="mt-1 text-sm text-muted">
+                      {listing.neighborhood}, {listing.city} — {listing.state}
+                    </p>
+
+                    <div className="mt-4 space-y-2 text-sm font-bold text-ink">
+                      <p className="flex items-start gap-2">
+                        <LuCalendarDays
+                          size={16}
+                          className="mt-0.5 shrink-0 text-coral-dark"
+                          aria-hidden="true"
+                        />
+                        {formatRangeLong(start, end)}
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <LuPawPrint
+                          size={16}
+                          className="shrink-0 text-coral-dark"
+                          aria-hidden="true"
+                        />
+                        {trip.pets} {trip.pets === 1 ? "pet" : "pets"} ·{" "}
+                        {trip.nights} {trip.nights === 1 ? "noite" : "noites"} ·
+                        com {listing.host.name}
+                      </p>
+                    </div>
+
+                    <div className="mt-auto pt-5">
+                      <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
+                        <div>
+                          <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                            Total na demonstração
+                          </p>
+                          <p className="font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+                            {brl(trip.totalPrice)}
+                          </p>
+                        </div>
+
+                        {confirming === trip.id ? (
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <span className="basis-full text-right text-xs font-bold text-muted">
+                              Cancelar mesmo?
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setConfirming(null)}
+                              className="inline-flex h-10 items-center rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"
+                            >
+                              Manter
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onConfirmCancel(trip.id)}
+                              className="inline-flex h-10 items-center rounded-full bg-coral px-4 text-xs font-extrabold text-white transition hover:bg-coral-dark"
+                            >
+                              Sim, cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <Link
+                              href={`/listings/${listing.id}`}
+                              className="inline-flex h-10 items-center rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"
+                            >
+                              Ver espaço
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => setConfirming(trip.id)}
+                              className="inline-flex h-10 items-center rounded-full px-3 text-xs font-extrabold text-coral-dark transition hover:bg-coral-soft"
+                            >
+                              Cancelar reserva
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default TripsClient;

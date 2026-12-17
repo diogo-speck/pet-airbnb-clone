@@ -1,7 +1,8 @@
 {
-  "name": "airbnb-clone",
+  "name": "colo-pet-stays",
   "version": "0.1.0",
   "private": true,
+  "description": "Colo — hospedagem pet com cara de casa. Demo em Next.js.",
   "packageManager": "pnpm@11.22.0",
   "engines": {
     "node": ">=20.9.0"

@@ -1,40 +1,64 @@
+import type { Metadata } from "next";
+import { Fraunces, Nunito } from "next/font/google";
 import { Toaster } from "react-hot-toast";
-import ClientOnly from "./components/ClientOnly";
-import Navbar from "./components/navbar/Navbar";
+
+import HostModal from "./components/pet/HostModal";
+import { DemoProvider } from "./components/pet/DemoProvider";
+import PetFooter from "./components/pet/Footer";
+import PetNavbar from "./components/pet/Navbar";
+import SearchModal from "./components/pet/SearchModal";
 import "./globals.css";
-import { Nunito } from "next/font/google";
-import getCurrentUser from "./actions/getCurrentUser";
-import LoginModal from "./components/modals/LoginModal";
-import RegisterModal from "./components/modals/RegisterModal";
-import RentModal from "./components/modals/RentModal";
-import SearchModal from "./components/modals/SearchModal";
 
-const font = Nunito({ subsets: ["latin"] });
+const nunito = Nunito({
+  subsets: ["latin"],
+  variable: "--font-nunito",
+  display: "swap",
+});
 
-export const metadata = {
-  title: "Airbnb clone",
-  description: "Airbnb app for vacation rentals",
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Colo | Hospedagem pet com cara de casa",
+  description:
+    "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Reserve em poucos toques no Colo.",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const currentUser = await getCurrentUser();
-
   return (
-    <html lang="en">
-      <body className={font.className}>
-        <ClientOnly>
-          <Toaster />
-          <RentModal />
+    <html lang="pt-BR" className={`${nunito.variable} ${fraunces.variable}`}>
+      <body className="min-h-screen bg-cream font-sans text-ink antialiased">
+        <DemoProvider>
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              style: {
+                borderRadius: "14px",
+                background: "#22302a",
+                color: "#fbf7f0",
+                fontSize: "14px",
+                fontWeight: 700,
+              },
+              success: {
+                iconTheme: { primary: "#f4c15b", secondary: "#22302a" },
+              },
+            }}
+          />
           <SearchModal />
-          <RegisterModal />
-          <LoginModal />
-          <Navbar currentUser={currentUser} />
-          <div className="pb-20 pt-28">{children}</div>
-        </ClientOnly>
+          <HostModal />
+          <PetNavbar />
+          <main className="min-h-[70vh] pt-[72px]">{children}</main>
+          <PetFooter />
+        </DemoProvider>
       </body>
     </html>
   );

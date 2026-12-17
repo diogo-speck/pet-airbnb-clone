@@ -4,6 +4,7 @@ import { Fraunces, Nunito } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 
 import HostModal from "./components/pet/HostModal";
+import BackToTop from "./components/pet/BackToTop";
 import { DemoProvider } from "./components/pet/DemoProvider";
 import PetFooter from "./components/pet/Footer";
 import PetNavbar from "./components/pet/Navbar";
@@ -62,6 +63,7 @@ export default function RootLayout({
           </Suspense>
           <main className="min-h-[70vh] pt-[72px]">{children}</main>
           <PetFooter />
+          <BackToTop />
         </DemoProvider>
       </body>
     </html>

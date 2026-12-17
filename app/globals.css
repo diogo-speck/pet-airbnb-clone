@@ -41,6 +41,16 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * Keep the scroll gesture inside the page. Without this, swiping past the
+ * end of the page chains to the surrounding container (the Space/app shell
+ * on mobile), which can bounce, jump back or trigger a reload.
+ */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 html,
 body,
 :root {

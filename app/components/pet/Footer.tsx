@@ -77,8 +77,8 @@ const PetFooter = () => {
             </p>
             <ul className="mt-4 space-y-2.5">
               <li>
-                <Link href="/viagens" className={linkClass}>
-                  Minhas viagens
+                <Link href="/reservas" className={linkClass}>
+                  Minhas reservas
                 </Link>
               </li>
               <li>

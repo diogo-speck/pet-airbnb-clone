@@ -1,42 +1,12 @@
-import { NextResponse } from "next/server";
+/**
+ * Legacy API isolated from the static Space build: the demo keeps its data
+ * in the browser, so there is no server endpoint to call.
+ */
+export const dynamic = "force-static";
 
-import getCurrentUser from "@/app/actions/getCurrentUser";
-import prisma from "@/app/libs/prismadb";
-
-export async function POST(request: Request) {
-  const currentUser = await getCurrentUser();
-
-  if (!currentUser) {
-    return NextResponse.error();
-  }
-
-  const body = await request.json();
-  const {
-    title,
-    description,
-    imageSrc,
-    category,
-    roomCount,
-    bathroomCount,
-    guestCount,
-    location,
-    price,
-  } = body;
-
-  const listing = await prisma.listing.create({
-    data: {
-      title,
-      description,
-      imageSrc,
-      category,
-      roomCount,
-      bathroomCount,
-      guestCount,
-      locationValue: location.value,
-      price: parseInt(price, 10),
-      userId: currentUser.id,
-    },
-  });
-
-  return NextResponse.json(listing);
+export function GET() {
+  return Response.json(
+    { error: "API legada indisponível na versão estática do Colo." },
+    { status: 410 },
+  );
 }

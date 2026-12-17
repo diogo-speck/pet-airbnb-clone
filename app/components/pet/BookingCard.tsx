@@ -68,8 +68,8 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
       nights: units,
     });
 
-    toast.success("Reserva confirmada. Boa viagem!");
-    router.push("/viagens");
+    toast.success("Reserva confirmada. Seu pet vai amar!");
+    router.push("/reservas");
   };
 
   return (

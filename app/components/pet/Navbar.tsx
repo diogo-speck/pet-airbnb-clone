@@ -223,13 +223,13 @@ const PetNavbar = () => {
                 )}
               </Link>
               <Link
-                href="/viagens"
+                href="/reservas"
                 role="menuitem"
                 onClick={closeMenu}
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
               >
                 <LuCalendarDays size={16} aria-hidden="true" />
-                Minhas viagens
+                Minhas reservas
               </Link>
               <Link
                 href="/#como-funciona"

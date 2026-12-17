@@ -1,7 +1,12 @@
-import withAuth from "next-auth/middleware";
+import { NextResponse } from "next/server";
 
-// Next.js 16 renamed the `middleware` convention to `proxy`.
-export const proxy = withAuth;
+/**
+ * Legacy NextAuth proxy isolated from the static Space build: the demo has
+ * no login, so requests simply pass through (and static export ignores it).
+ */
+export function proxy() {
+  return NextResponse.next();
+}
 
 export const config = {
   matcher: ["/trips", "/reservations", "/properties", "/favorites"],

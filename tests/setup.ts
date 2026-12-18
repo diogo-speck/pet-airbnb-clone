@@ -14,7 +14,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("next/font/google", () => ({
-  Nunito: () => ({ className: "nunito-font" }),
+  Nunito: () => ({ className: "nunito-font", variable: "nunito-font" }),
+  Fraunces: () => ({ className: "fraunces-font", variable: "fraunces-font" }),
 }));
 
 vi.mock("next/image", () => ({

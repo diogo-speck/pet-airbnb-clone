@@ -1,20 +1,12 @@
-import bcrypt from "bcrypt";
-import prisma from "@/app/libs/prismadb";
-import { NextResponse } from "next/server";
+/**
+ * Legacy API isolated from the static Space build: the demo keeps its data
+ * in the browser, so there is no server endpoint to call.
+ */
+export const dynamic = "force-static";
 
-export async function POST(req: Request) {
-  const body = await req.json();
-  const { email, password, name } = body;
-
-  const hashedPassword = await bcrypt.hash(password, 12);
-
-  const user = await prisma.user.create({
-    data: {
-      email,
-      hashedPassword,
-      name,
-    },
-  });
-
-  return NextResponse.json(user);
+export function GET() {
+  return Response.json(
+    { error: "API legada indisponível na versão estática do Colo." },
+    { status: 410 },
+  );
 }

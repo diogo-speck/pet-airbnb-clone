@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { LuArrowUpRight } from "react-icons/lu";
+
+import { useHostModal } from "@/app/hooks/usePetUI";
+import { CATEGORIES, DESTINATIONS } from "./data";
+import Logo from "./Logo";
+
+const linkClass =
+  "text-sm text-cream/70 transition hover:text-cream hover:underline underline-offset-4";
+
+const PetFooter = () => {
+  const openHost = useHostModal((state) => state.onOpen);
+  const explore = CATEGORIES.filter((item) =>
+    ["hospedagem", "creche", "passeio", "visita", "quintal"].includes(item.key),
+  );
+
+  return (
+    <footer className="mt-24 bg-ink text-cream">
+      <div className="mx-auto w-full max-w-[1240px] px-5 py-14 sm:px-8 lg:px-10">
+        <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+          <div>
+            <Logo light />
+            <p className="mt-5 max-w-xs text-sm leading-relaxed text-cream/70">
+              Hospedagem pet com cara de casa. Conectamos tutores a anfitriões
+              que cuidam como a gente cuidaria dos nossos.
+            </p>
+            <p className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-cream/50">
+              Feito com carinho para tutores e anfitriões.
+            </p>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cream/45">
+              Explorar
+            </p>
+            <ul className="mt-4 space-y-2.5">
+              {explore.map((item) => (
+                <li key={item.key}>
+                  <Link
+                    href={
+                      item.key === "todos"
+                        ? "/#resultados"
+                        : `/?cat=${item.key}#resultados`
+                    }
+                    className={linkClass}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cream/45">
+              Cidades
+            </p>
+            <ul className="mt-4 space-y-2.5">
+              {DESTINATIONS.slice(0, 6).map((item) => (
+                <li key={item.city}>
+                  <Link
+                    href={`/?q=${encodeURIComponent(item.city)}#resultados`}
+                    className={linkClass}
+                  >
+                    {item.city}, {item.uf}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-cream/45">
+              Por aqui
+            </p>
+            <ul className="mt-4 space-y-2.5">
+              <li>
+                <Link href="/reservas" className={linkClass}>
+                  Minhas reservas
+                </Link>
+              </li>
+              <li>
+                <Link href="/favoritos" className={linkClass}>
+                  Meus favoritos
+                </Link>
+              </li>
+              <li>
+                <Link href="/#como-funciona" className={linkClass}>
+                  Como funciona
+                </Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={openHost}
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-sun transition hover:text-cream"
+                >
+                  Seja um anfitrião
+                  <LuArrowUpRight size={15} aria-hidden="true" />
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-12 flex flex-col gap-2 border-t border-cream/10 pt-6 text-xs text-cream/50 sm:flex-row sm:items-center sm:justify-between">
+          <p>© 2026 Colo. Projeto demonstrativo.</p>
+          <p>Reservas, pagamentos e avaliações são simulados nesta versão.</p>
+        </div>
+      </div>
+    </footer>
+  );
+};
+
+export default PetFooter;

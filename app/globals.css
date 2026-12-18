@@ -1,19 +1,33 @@
 @import "tailwindcss";
 
-/*
-  Tailwind v4 compatibility shims — these restore two v3 defaults the app's
-  markup relies on, so the upgrade stays visually identical:
-    1. borders default to gray-200 instead of currentColor
-       (e.g. the navbar's `border-b-[1px]` carries no explicit colour)
-    2. buttons keep the pointer cursor
-*/
+@theme {
+  --color-cream: #fbf7f0;
+  --color-ink: #22302a;
+  --color-coral: #c9472f;
+  --color-coral-dark: #ad3a25;
+  --color-coral-soft: #f8e6df;
+  --color-sand: #f3ece1;
+  --color-sage: #e5eee7;
+  --color-moss: #2f5d46;
+  --color-moss-dark: #224435;
+  --color-sun: #f4c15b;
+  --color-line: #e9e1d5;
+  --color-muted: #6f6a61;
+}
+
+@theme inline {
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+}
+
 @layer base {
   *,
   ::after,
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+    border-color: var(--color-line, currentColor);
   }
 
   button:not(:disabled),
@@ -22,12 +36,101 @@
   }
 }
 
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * Keep the scroll gesture inside the page. Without this, swiping past the
+ * end of the page chains to the surrounding container (the Space/app shell
+ * on mobile), which can bounce, jump back or trigger a reload.
+ */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 html,
 body,
 :root {
-  height: 100%;
+  min-height: 100%;
 }
 
+body {
+  background-color: #fbf7f0;
+  color: #22302a;
+}
+
+::selection {
+  background: #f4c15b;
+  color: #22302a;
+}
+
+:focus-visible {
+  outline-color: #c9472f;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.paw-dots {
+  background-image: radial-gradient(
+    rgba(251, 247, 240, 0.55) 1.5px,
+    transparent 1.6px
+  );
+  background-size: 24px 24px;
+}
+
+.map-art {
+  background-color: #e5eee7;
+  background-image:
+    radial-gradient(
+      circle at 18% 26%,
+      rgba(255, 255, 255, 0.7) 0 8%,
+      transparent 8.5%
+    ),
+    radial-gradient(
+      circle at 84% 20%,
+      rgba(255, 255, 255, 0.55) 0 5%,
+      transparent 5.5%
+    ),
+    linear-gradient(
+      112deg,
+      transparent 45.5%,
+      rgba(47, 93, 70, 0.14) 46%,
+      rgba(47, 93, 70, 0.14) 48%,
+      transparent 48.5%
+    ),
+    linear-gradient(
+      24deg,
+      transparent 53.5%,
+      rgba(47, 93, 70, 0.12) 54%,
+      rgba(47, 93, 70, 0.12) 56%,
+      transparent 56.5%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 66%,
+      rgba(255, 255, 255, 0.65) 66.5%,
+      rgba(255, 255, 255, 0.65) 69.5%,
+      transparent 70%
+    );
+  background-size:
+    auto,
+    auto,
+    240px 160px,
+    210px 210px,
+    100% 100%;
+}
+
+/* Leaflet (legacy listing map) */
 .leaflet-bottom,
 .leaflet-control,
 .leaflet-panel,
@@ -35,11 +138,168 @@ body,
   z-index: 0 !important;
 }
 
+/* react-date-range (legacy calendar) */
 .rdrMonth {
   width: 100% !important;
 }
 
 .rdrCalendarWrapper {
   width: 100% !important;
-  font-size: 16px !important;
+}
+
+/* Colo calendar skin */
+.pet-calendar .rdrDateRangePickerWrapper,
+.pet-calendar .rdrDateRangeWrapper,
+.pet-calendar .rdrCalendarWrapper {
+  width: 100% !important;
+}
+
+.pet-calendar .rdrCalendarWrapper {
+  background: transparent;
+  color: #22302a;
+  font-family: inherit;
+  font-size: 13px !important;
+}
+
+.pet-calendar .rdrMonth {
+  padding: 0 14px 12px;
+}
+
+.pet-calendar .rdrMonthAndYearWrapper {
+  height: 46px;
+  padding-top: 8px;
+  align-items: center;
+}
+
+.pet-calendar .rdrMonthAndYearPickers {
+  display: none;
+}
+
+.pet-calendar .rdrNextPrevButton {
+  width: 30px;
+  height: 30px;
+  margin: 0 10px;
+  border-radius: 999px;
+  background: #f3ece1;
+  transition: background 0.15s ease;
+}
+
+.pet-calendar .rdrNextPrevButton:hover {
+  background: #e9e1d5;
+}
+
+.pet-calendar .rdrPprevButton i {
+  border-color: transparent #22302a transparent transparent;
+}
+
+.pet-calendar .rdrNextButton i {
+  border-color: transparent transparent transparent #22302a;
+}
+
+.pet-calendar .rdrMonthName {
+  padding: 10px 0 6px;
+  color: #22302a;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.pet-calendar .rdrWeekDays {
+  padding-bottom: 2px;
+}
+
+.pet-calendar .rdrWeekDay {
+  color: #6f6a61;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.pet-calendar .rdrDays {
+  row-gap: 2px;
+}
+
+.pet-calendar .rdrDay {
+  height: 2.7em;
+  line-height: 2.7em;
+}
+
+.pet-calendar .rdrDayNumber {
+  top: 0;
+  bottom: 0;
+  font-weight: 700;
+}
+
+.pet-calendar .rdrDayNumber span {
+  color: #22302a;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.pet-calendar .rdrDayPassive .rdrDayNumber span {
+  color: #c8c0b4;
+}
+
+.pet-calendar .rdrDayToday .rdrDayNumber span:after {
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  background: #c9472f;
+}
+
+.pet-calendar .rdrDayDisabled {
+  background-color: #faf6f0;
+}
+
+.pet-calendar .rdrDayDisabled .rdrDayNumber span {
+  color: #c8c0b4;
+  text-decoration: line-through;
+}
+
+.pet-calendar .rdrInRange {
+  background: #f8e6df !important;
+}
+
+.pet-calendar .rdrStartEdge,
+.pet-calendar .rdrEndEdge {
+  top: 3px;
+  bottom: 3px;
+  background: #c9472f !important;
+}
+
+.pet-calendar .rdrStartEdge {
+  border-radius: 999px 0 0 999px;
+}
+
+.pet-calendar .rdrEndEdge {
+  border-radius: 0 999px 999px 0;
+}
+
+.pet-calendar .rdrStartEdge.rdrEndEdge {
+  border-radius: 999px;
+}
+
+.pet-calendar .rdrStartEdge .rdrDayNumber span,
+.pet-calendar .rdrEndEdge .rdrDayNumber span {
+  color: #ffffff !important;
+}
+
+.pet-calendar .rdrDayHovered .rdrDayNumber span {
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

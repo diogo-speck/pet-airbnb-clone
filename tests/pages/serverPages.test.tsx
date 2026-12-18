@@ -12,6 +12,11 @@ const actions = vi.hoisted(() => ({
   getReservations: vi.fn(),
 }));
 
+const petUi = vi.hoisted(() => ({
+  homeClient: vi.fn(),
+  petListingClient: vi.fn(),
+}));
+
 vi.mock("@/app/actions/getCurrentUser", () => ({
   default: actions.getCurrentUser,
 }));
@@ -26,6 +31,29 @@ vi.mock("@/app/actions/getReservations", () => ({
   default: actions.getReservations,
 }));
 
+vi.mock("@/app/components/pet/HomeClient", () => ({
+  default: (props: Record<string, unknown>) => {
+    petUi.homeClient(props);
+    return (
+      <div
+        data-testid="home-client"
+        data-q={String(props.q)}
+        data-cat={String(props.cat)}
+        data-pets={String(props.pets)}
+        data-start={String(props.start)}
+        data-end={String(props.end)}
+      />
+    );
+  },
+}));
+
+vi.mock("@/app/listings/[listingId]/PetListingClient", () => ({
+  default: (props: { listingId: string }) => {
+    petUi.petListingClient(props);
+    return <div data-testid="pet-listing" data-id={props.listingId} />;
+  },
+}));
+
 vi.mock("@/app/components/Map", () => ({
   default: () => <div data-testid="map" />,
 }));
@@ -36,60 +64,127 @@ vi.mock("react-date-range", () => ({
 
 beforeEach(() => {
   Object.values(actions).forEach((action) => action.mockReset());
+  Object.values(petUi).forEach((action) => action.mockReset());
   actions.getCurrentUser.mockResolvedValue(makeUser());
 });
 
 describe("RootLayout", () => {
-  it("wraps the app in the shared chrome", async () => {
+  it("wraps the app in the Portuguese chrome with both fonts", async () => {
     const RootLayout = (await import("@/app/layout")).default;
 
-    const tree = (await RootLayout({
+    const tree = RootLayout({
       children: <span>page body</span>,
-    })) as ReactElement<{ lang: string; children: ReactElement }>;
+    }) as ReactElement<{
+      lang: string;
+      className: string;
+      children: ReactElement<{ className: string }>;
+    }>;
 
-    expect(tree.props.lang).toBe("en");
+    expect(tree.props.lang).toBe("pt-BR");
+    expect(tree.props.className).toContain("nunito-font");
+    expect(tree.props.className).toContain("fraunces-font");
 
     const body = tree.props.children as ReactElement<{ className: string }>;
-    expect(body.props.className).toBe("nunito-font");
-    expect(actions.getCurrentUser).toHaveBeenCalledTimes(1);
+    expect(body.props.className).toContain("bg-cream");
+    expect(body.props.className).toContain("font-sans");
   });
 
-  it("exports the page metadata", async () => {
+  it("exports the Colo metadata", async () => {
     const { metadata } = await import("@/app/layout");
 
     expect(metadata).toEqual({
-      title: "Airbnb clone",
-      description: "Airbnb app for vacation rentals",
+      title: "Colo | Hospedagem pet com cara de casa",
+      description:
+        "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Reserve em poucos toques no Colo.",
     });
   });
 });
 
 describe("Home", () => {
-  it("offers to clear the filters when nothing matches", async () => {
+  it("passes the search filters to the home client", async () => {
     const Home = (await import("@/app/page")).default;
-    actions.getListings.mockResolvedValue([]);
 
     render(
-      await Home({ searchParams: Promise.resolve({ category: "Beach" }) }),
+      await Home({
+        searchParams: Promise.resolve({
+          q: "Curitiba",
+          cat: "quintal",
+          pets: "2",
+          start: "2026-12-23",
+          end: "2026-12-26",
+        }),
+      }),
     );
 
-    expect(screen.getByText("No exact matches")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Remove all filters" }),
-    ).toBeInTheDocument();
-    expect(actions.getListings).toHaveBeenCalledWith({ category: "Beach" });
+    expect(screen.getByTestId("home-client")).toHaveAttribute(
+      "data-q",
+      "Curitiba",
+    );
+    expect(petUi.homeClient).toHaveBeenCalledWith({
+      q: "Curitiba",
+      cat: "quintal",
+      pets: 2,
+      start: "2026-12-23",
+      end: "2026-12-26",
+    });
   });
 
-  it("renders a card per listing", async () => {
+  it("falls back to defaults for unknown or inverted filters", async () => {
     const Home = (await import("@/app/page")).default;
-    actions.getListings.mockResolvedValue([
-      makeListing(),
-      makeListing({ id: "listing-2", title: "Cabin" }),
-    ]);
 
-    render(await Home({ searchParams: Promise.resolve({}) }));
+    render(
+      await Home({
+        searchParams: Promise.resolve({
+          q: ["Rio de Janeiro", "Salvador"],
+          cat: "spaceship",
+          pets: "abc",
+          start: "2026-12-26",
+          end: "2026-12-23",
+        }),
+      }),
+    );
 
-    expect(screen.getAllByAltText("Listing")).toHaveLength(2);
+    expect(petUi.homeClient).toHaveBeenCalledWith({
+      q: "Rio de Janeiro",
+      cat: "todos",
+      pets: undefined,
+      start: undefined,
+      end: undefined,
+    });
+  });
+
+  it("caps the pet count", async () => {
+    const Home = (await import("@/app/page")).default;
+
+    render(
+      await Home({
+        searchParams: Promise.resolve({ pets: "99" }),
+      }),
+    );
+
+    expect(petUi.homeClient).toHaveBeenCalledWith(
+      expect.objectContaining({ pets: 6, cat: "todos", q: "" }),
+    );
+  });
+
+  it("copes with missing search params", async () => {
+    const Home = (await import("@/app/page")).default;
+
+    render(
+      await Home({
+        searchParams: Promise.resolve(
+          undefined as unknown as Record<string, string | string[] | undefined>,
+        ),
+      }),
+    );
+
+    expect(petUi.homeClient).toHaveBeenCalledWith({
+      q: "",
+      cat: "todos",
+      pets: undefined,
+      start: undefined,
+      end: undefined,
+    });
   });
 });
 
@@ -240,38 +335,31 @@ describe("TripsPage", () => {
 });
 
 describe("ListingPage", () => {
-  it("falls back to the empty state for an unknown listing", async () => {
+  it("renders the pet listing client for the requested id", async () => {
     const ListingPage = (await import("@/app/listings/[listingId]/page"))
       .default;
-    actions.getListingById.mockResolvedValue(null);
-    actions.getReservations.mockResolvedValue([]);
-
-    render(await ListingPage({ params: Promise.resolve({ listingId: "x" }) }));
-
-    expect(screen.getByText("No exact matches")).toBeInTheDocument();
-  });
-
-  it("renders the listing", async () => {
-    const ListingPage = (await import("@/app/listings/[listingId]/page"))
-      .default;
-    actions.getListingById.mockResolvedValue({
-      ...makeListing(),
-      user: makeUser(),
-    });
-    actions.getReservations.mockResolvedValue([]);
 
     render(
       await ListingPage({
-        params: Promise.resolve({ listingId: "listing-1" }),
+        params: Promise.resolve({ listingId: "casa-vila-madalena" }),
       }),
     );
 
-    expect(screen.getByText("Sunny loft")).toBeInTheDocument();
-    expect(actions.getListingById).toHaveBeenCalledWith({
-      listingId: "listing-1",
+    expect(screen.getByTestId("pet-listing")).toHaveAttribute(
+      "data-id",
+      "casa-vila-madalena",
+    );
+    expect(petUi.petListingClient).toHaveBeenCalledWith({
+      listingId: "casa-vila-madalena",
     });
-    expect(actions.getReservations).toHaveBeenCalledWith({
-      listingId: "listing-1",
-    });
+  });
+
+  it("falls back to an empty id when the param is missing", async () => {
+    const ListingPage = (await import("@/app/listings/[listingId]/page"))
+      .default;
+
+    render(await ListingPage({ params: Promise.resolve({}) }));
+
+    expect(petUi.petListingClient).toHaveBeenCalledWith({ listingId: "" });
   });
 });

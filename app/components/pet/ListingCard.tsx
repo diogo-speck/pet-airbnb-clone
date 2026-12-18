@@ -4,12 +4,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
+  LuBadgeCheck,
   LuChevronLeft,
   LuChevronRight,
   LuStar,
 } from "react-icons/lu";
 
-import { SERVICE_META, listingHref, type PetListing } from "./data";
+import {
+  SERVICE_META,
+  hostBackgroundCheck,
+  hostStarSitter,
+  listingHref,
+  servicePrice,
+  type PetListing,
+} from "./data";
 import { brl } from "./format";
 import HeartButton from "./HeartButton";
 
@@ -22,7 +30,10 @@ const ListingCard: React.FC<ListingCardProps> = ({ data }) => {
   const [index, setIndex] = useState(0);
   const meta = SERVICE_META[data.service];
   const ServiceIcon = meta.icon;
-  const unit = data.priceUnit;
+  const unit = meta.unit;
+  const price = servicePrice(data, data.service);
+  const starSitter = hostStarSitter(data.host);
+  const check = hostBackgroundCheck(data.host);
 
   const goTo = (direction: 1 | -1) => {
     setIndex((current) => (current + direction + images.length) % images.length);
@@ -144,8 +155,30 @@ const ListingCard: React.FC<ListingCardProps> = ({ data }) => {
           {data.neighborhood}, {data.city} · {data.state}
         </p>
 
+        {(starSitter || check === "avancado") && (
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-extrabold text-moss">
+            {starSitter && (
+              <span className="inline-flex items-center gap-1">
+                <LuBadgeCheck size={12} aria-hidden="true" />
+                Star Sitter
+              </span>
+            )}
+            {check === "avancado" && (
+              <span className="inline-flex items-center gap-1 text-muted">
+                <LuBadgeCheck size={12} aria-hidden="true" />
+                Antecedentes verificados
+              </span>
+            )}
+          </p>
+        )}
+
         <p className="mt-1.5 text-[15px] leading-none text-ink">
-          <span className="font-extrabold">{brl(data.price)}</span>{" "}
+          {data.services.length > 1 && (
+            <span className="mr-1 text-xs font-medium text-muted">
+              a partir de
+            </span>
+          )}
+          <span className="font-extrabold">{brl(price)}</span>{" "}
           <span className="font-medium text-muted">/ {unit}</span>
         </p>
       </div>

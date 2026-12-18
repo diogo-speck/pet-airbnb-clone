@@ -2,23 +2,37 @@ import { addDays } from "date-fns";
 import type { IconType } from "react-icons";
 import { datesOverlap } from "./format";
 import {
+  LuBaby,
+  LuBedDouble,
   LuCat,
+  LuClock,
   LuDog,
   LuDoorOpen,
   LuFootprints,
-  LuHouse,
+  LuGraduationCap,
+  LuHeartPulse,
   LuPawPrint,
+  LuSofa,
   LuSun,
   LuTrees,
 } from "react-icons/lu";
 
-export type ServiceId = "hospedagem" | "creche" | "passeio" | "visita";
+export type ServiceId =
+  | "hospedagem"
+  | "creche"
+  | "passeio"
+  | "visita"
+  | "casa"
+  | "treino";
 export type CategoryKey =
   | "todos"
   | ServiceId
   | "quintal"
   | "gatos"
-  | "grandes";
+  | "grandes"
+  | "filhotes"
+  | "idosos"
+  | "medicacao";
 export type SpeciesId = "caes" | "gatos";
 export type PetSizeId = "pequeno" | "medio" | "grande";
 
@@ -29,6 +43,10 @@ export interface Host {
   superhost: boolean;
   bio: string;
   responseTime: string;
+  /** "avancado" is the gold background check, "basico" the blue one. */
+  backgroundCheck?: "basico" | "avancado";
+  repeatClientsPct?: number;
+  responseRate?: number;
 }
 
 export interface Review {
@@ -63,6 +81,15 @@ export interface PetListing {
   amenities: string[];
   host: Host;
   reviews: Review[];
+  /** Unit price per service when the host offers more than one. */
+  serviceRates?: Partial<Record<ServiceId, number>>;
+  /** "A typical day" section, like on Rover sitter profiles. */
+  typicalDay?: string;
+  /** Experience with pets, shown on the profile. */
+  experience?: string;
+  acceptsPuppies?: boolean;
+  acceptsSeniors?: boolean;
+  offersMedication?: boolean;
 }
 
 export interface DateBlock {
@@ -79,7 +106,7 @@ export const SERVICE_META: Record<
     label: "Hospedagem",
     preposition: "em",
     unit: "noite",
-    icon: LuHouse,
+    icon: LuBedDouble,
   },
   creche: { label: "Creche", preposition: "em", unit: "diária", icon: LuSun },
   passeio: {
@@ -94,7 +121,28 @@ export const SERVICE_META: Record<
     unit: "visita",
     icon: LuDoorOpen,
   },
+  casa: {
+    label: "Na casa do tutor",
+    preposition: "em",
+    unit: "diária",
+    icon: LuSofa,
+  },
+  treino: {
+    label: "Treinamento",
+    preposition: "com",
+    unit: "sessão",
+    icon: LuGraduationCap,
+  },
 };
+
+export const SERVICE_IDS: ServiceId[] = [
+  "hospedagem",
+  "creche",
+  "passeio",
+  "visita",
+  "casa",
+  "treino",
+];
 
 export const CATEGORIES: {
   key: CategoryKey;
@@ -102,13 +150,18 @@ export const CATEGORIES: {
   icon: IconType;
 }[] = [
   { key: "todos", label: "Todos", icon: LuPawPrint },
-  { key: "hospedagem", label: "Hospedagem", icon: LuHouse },
+  { key: "hospedagem", label: "Hospedagem", icon: LuBedDouble },
   { key: "creche", label: "Creche", icon: LuSun },
   { key: "passeio", label: "Passeio", icon: LuFootprints },
   { key: "visita", label: "Visita em casa", icon: LuDoorOpen },
+  { key: "casa", label: "Na casa do tutor", icon: LuSofa },
+  { key: "treino", label: "Treinamento", icon: LuGraduationCap },
   { key: "quintal", label: "Casas com quintal", icon: LuTrees },
   { key: "gatos", label: "Só gatos", icon: LuCat },
   { key: "grandes", label: "Cães grandes", icon: LuDog },
+  { key: "filhotes", label: "Aceita filhotes", icon: LuBaby },
+  { key: "idosos", label: "Aceita idosos", icon: LuClock },
+  { key: "medicacao", label: "Aplica medicação", icon: LuHeartPulse },
 ];
 
 export const DESTINATIONS: { city: string; uf: string }[] = [
@@ -140,14 +193,49 @@ export function matchesCategory(listing: PetListing, category: CategoryKey) {
     case "creche":
     case "passeio":
     case "visita":
-      return listing.service === category;
+    case "casa":
+    case "treino":
+      return listing.services.includes(category);
     case "quintal":
       return listing.yard;
     case "gatos":
       return listing.onlyCats;
     case "grandes":
       return listing.petSizes.includes("grande");
+    case "filhotes":
+      return Boolean(listing.acceptsPuppies);
+    case "idosos":
+      return Boolean(listing.acceptsSeniors);
+    case "medicacao":
+      return Boolean(listing.offersMedication);
   }
+}
+
+/** Price for one unit of a service offered by a listing. */
+export function servicePrice(listing: PetListing, service: ServiceId) {
+  return listing.serviceRates?.[service] ?? listing.price;
+}
+
+/** Service unit (noite, diária, passeio, visita, sessão). */
+export function serviceUnit(service: ServiceId) {
+  return SERVICE_META[service].unit;
+}
+
+/** Superhosts also carry the Star Sitter badge in the demo. */
+export function hostStarSitter(host: Host) {
+  return Boolean(host.superhost);
+}
+
+export function hostBackgroundCheck(host: Host): "basico" | "avancado" {
+  return host.backgroundCheck ?? (host.superhost ? "avancado" : "basico");
+}
+
+export function hostRepeatClients(host: Host, reviewCount: number) {
+  return host.repeatClientsPct ?? Math.min(88, 58 + (reviewCount % 25));
+}
+
+export function hostResponseRate(host: Host) {
+  return host.responseRate ?? (host.superhost ? 98 : 94);
 }
 
 export function normalizeText(value: string) {
@@ -224,6 +312,14 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["hospedagem", "creche"],
     price: 149,
     priceUnit: "noite",
+    serviceRates: { hospedagem: 149, creche: 99, casa: 189 },
+    typicalDay:
+      "Manhã: café da manhã e caminhada curta no bairro. Tarde: brincadeira no quintal e soneca no sofá. Noite: jantar, remédios quando há e cama extra-grande dentro de casa.",
+    experience:
+      "Veterinária há 9 anos, cuida de cães e gatos de todas as idades, inclusive com medicação e dieta especial.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
+    offersMedication: true,
     rating: 4.97,
     reviewCount: 86,
     images: [
@@ -292,6 +388,13 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["hospedagem", "visita"],
     price: 110,
     priceUnit: "noite",
+    serviceRates: { hospedagem: 110, visita: 69 },
+    typicalDay:
+      "Gatos acordam devagar: água corrente, comida medida e limpeza das caixas. À tarde, prateleiras e brincadeiras com varinha. À noite, ambiente silencioso e luz baixa.",
+    experience:
+      "Gateiro há 6 anos, especialista em gatos tímidos, idosos e com rotina de remédio.",
+    acceptsSeniors: true,
+    offersMedication: true,
     rating: 4.98,
     reviewCount: 64,
     images: [
@@ -361,6 +464,14 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["hospedagem", "creche"],
     price: 229,
     priceUnit: "noite",
+    serviceRates: { hospedagem: 229, creche: 159 },
+    typicalDay:
+      "Café da manhã cedo, corre sireno gramado, banho de mangueira nos dias quentes e prainha no lago raso. À noite, todos dormem dentro de casa.",
+    experience:
+      "Cria cães de todos os portes há 12 anos e recebe gatos acostumados com cães.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
+    offersMedication: true,
     rating: 4.99,
     reviewCount: 54,
     images: [
@@ -430,6 +541,12 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["creche", "hospedagem"],
     price: 119,
     priceUnit: "diária",
+    serviceRates: { creche: 119, hospedagem: 169 },
+    typicalDay:
+      "Chegada às 7h30, brincadeira orientada pela manhã, almoço separado por pet, soneca climatizada e passeio curto no fim da tarde.",
+    experience:
+      "Trabalha em home office com pets há 3 anos, com foco em cães e gatos de porte pequeno e médio.",
+    acceptsPuppies: true,
     rating: 4.9,
     reviewCount: 73,
     images: [
@@ -499,6 +616,13 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["hospedagem"],
     price: 189,
     priceUnit: "noite",
+    serviceRates: { hospedagem: 189 },
+    typicalDay:
+      "Caminhada na praia bem cedo, café da manhã, soneca na sombra do deck e banho de mangueira antes de o sol esquentar.",
+    experience:
+      "Surfista e tutor de dois cães há 6 anos, acostumado com cães de todos os portes e muito energia.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
     rating: 4.95,
     reviewCount: 112,
     images: [
@@ -568,6 +692,12 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["hospedagem"],
     price: 119,
     priceUnit: "noite",
+    typicalDay:
+      "Alimentação em horários fixos, brincadeira leve na varanda telada e muito descanso ao sol da manhã. Caixas de areia limpas duas vezes ao dia.",
+    experience:
+      "Tutora de gatos idosos há 5 anos, paciente com gatos medrosos e rotinas de remédio.",
+    acceptsSeniors: true,
+    offersMedication: true,
     rating: 4.96,
     reviewCount: 47,
     images: [
@@ -637,6 +767,12 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["hospedagem", "creche"],
     price: 159,
     priceUnit: "noite",
+    serviceRates: { hospedagem: 159, creche: 109 },
+    typicalDay:
+      "Manhã no jardim fechado entre as árvores, almoço separado por pet, soneca em sala aquecida e passeio no fim da tarde pelo bairro.",
+    experience:
+      "Professor e tutor há 4 anos. Recebe cães de todos os portes e gatos acostumados com cães.",
+    acceptsPuppies: true,
     rating: 4.96,
     reviewCount: 68,
     images: [
@@ -706,6 +842,12 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["creche", "hospedagem"],
     price: 99,
     priceUnit: "diária",
+    serviceRates: { creche: 99, hospedagem: 149 },
+    typicalDay:
+      "Circuito de túneis e tapete de sniff pela manhã, soneca em ambiente calmo à tarde e brincadeira de morder antes de ir para casa.",
+    experience:
+      "Recebe pets de porte pequeno e médio há 2 anos, com no máximo três hóspedes por dia.",
+    acceptsPuppies: true,
     rating: 4.88,
     reviewCount: 39,
     images: [
@@ -775,6 +917,13 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["passeio"],
     price: 45,
     priceUnit: "passeio",
+    serviceRates: { passeio: 45 },
+    typicalDay:
+      "Busca em casa, 1 hora de passeio com sniffari no Parque Ibirapuera e arredores, água fresca e devolução com foto e resumo do passeio.",
+    experience:
+      "Educador canino há 8 anos, acostumado com cães reativos e de todos os portes.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
     rating: 4.99,
     reviewCount: 203,
     images: [
@@ -841,9 +990,17 @@ export const PET_LISTINGS: PetListing[] = [
     state: "SP",
     neighborhood: "Perdizes",
     service: "visita",
-    services: ["visita"],
+    services: ["visita", "casa", "passeio"],
     price: 69,
     priceUnit: "visita",
+    serviceRates: { visita: 69, casa: 199, passeio: 45 },
+    typicalDay:
+      "Visita de até 1 hora: comida, água, remédios, limpeza da areia, brincadeira e companhia. Ao sair, envia relatório com fotos para o tutor.",
+    experience:
+      "Cuidadora de pets há 12 anos, especialista em pets idosos e em rotinas de medicação.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
+    offersMedication: true,
     rating: 4.98,
     reviewCount: 74,
     images: [
@@ -913,6 +1070,13 @@ export const PET_LISTINGS: PetListing[] = [
     services: ["hospedagem", "creche"],
     price: 129,
     priceUnit: "noite",
+    serviceRates: { hospedagem: 129, creche: 89 },
+    typicalDay:
+      "Manhã fresca no jardim observando passarinho, comida em pontos fixos, soneca à sombra e bastante água fresca ao longo do dia.",
+    experience:
+      "Artista visual e tutora de gatos há 3 anos, com experiência em cães pequenos e médios.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
     rating: 4.93,
     reviewCount: 58,
     images: [
@@ -970,7 +1134,309 @@ export const PET_LISTINGS: PetListing[] = [
       },
     ],
   },
+  {
+    id: "casa-tutor-botafogo",
+    title: "Cuidado na sua casa em Botafogo",
+    description:
+      "Você viaja e seu pet continua na rotina de sempre. Carla dorme na sua casa, mantém os horários de comida, água, remédios e passeios, rega as plantas e deixa tudo em ordem. Ela envia uma atualização por mensagem com foto todos os dias, de manhã e à noite. Ideal para pets que estranham sair de casa e para tutores que querem tranquilidade com a casa também.",
+    city: "Rio de Janeiro",
+    state: "RJ",
+    neighborhood: "Botafogo",
+    service: "casa",
+    services: ["casa", "visita", "passeio"],
+    price: 199,
+    priceUnit: "diária",
+    serviceRates: { casa: 199, visita: 69, passeio: 45 },
+    rating: 4.97,
+    reviewCount: 61,
+    images: [
+      "/images/pet/l7.jpg",
+      "/images/pet/int1.jpg",
+      "/images/pet/dogcat.jpg",
+      "/images/pet/int4.jpg",
+      "/images/pet/cat1.jpg",
+    ],
+    capacity: 3,
+    species: ["caes", "gatos"],
+    petSizes: ["pequeno", "medio", "grande"],
+    onlyCats: false,
+    yard: false,
+    typicalDay:
+      "Café da manhã e medicação no horário combinado, passeio matinal pelo bairro, casa organizada durante o dia e uma nova atualização com foto à noite.",
+    experience:
+      "Cuidadora em domicílio há 7 anos, com experiência em pets idosos, medicação e rotinas de apartamento.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
+    offersMedication: true,
+    amenities: [
+      "Dorme na casa do tutor",
+      "Mantém a rotina do pet",
+      "Atualizações com foto duas vezes ao dia",
+      "Pequenas tarefas da casa incluídas",
+      "Rotina de medicação e dieta especial",
+      "Atende Botafogo, Flamengo e Copacabana",
+    ],
+    host: {
+      name: "Carla Mendes",
+      avatar: "/images/avatars/renata.jpg",
+      since: 2019,
+      superhost: true,
+      backgroundCheck: "avancado",
+      repeatClientsPct: 74,
+      responseRate: 99,
+      bio: "Cuidadora em domicílio e tutora de dois gatos. Gosto de deixar a casa do jeito que estava e o pet com a rotina intacta.",
+      responseTime: "Responde em até 1 hora",
+    },
+    reviews: [
+      {
+        id: "botafogo-1",
+        author: "Marcelo Vieira",
+        pet: "Teodoro, cão idoso de 11 anos",
+        rating: 5,
+        date: "Novembro de 2026",
+        text: "Viajei dez dias sem preocupação. O Teodoro ficou na cama dele, tomou os remédios na hora certa e a Carla mandou fotos todos os dias.",
+      },
+      {
+        id: "botafogo-2",
+        author: "Beatriz Lopes",
+        pet: "Gigi e Nina, gatas de 5 e 7 anos",
+        rating: 5,
+        date: "Outubro de 2026",
+        text: "As gatas são ariscas e mesmo assim ficaram tranquilas. A casa estava impecável na volta. Recomendo de olhos fechados.",
+      },
+      {
+        id: "botafogo-3",
+        author: "Rodrigo Matos",
+        pet: "Simba, labrador de 4 anos",
+        rating: 5,
+        date: "Setembro de 2026",
+        text: "Simba é forte e precisa de passeio todo dia. A Carla manteve a rotina direitinho e ainda regou minhas plantas.",
+      },
+    ],
+  },
+  {
+    id: "treino-perdizes",
+    title: "Treinamento positivo em Perdizes",
+    description:
+      "Sessões individuais de uma hora na sua casa, com foco em comunicação, obediência básica e adaptação a visitas ou ruídos. André é adestrador com método positivo: ninguém leva bronca, todo acerto rende elogio e petisco. Cada sessão termina com um combinado curto de exercícios para a família praticar até o próximo encontro. Também atende filhotes em fase de adaptação e cães idosos que precisam de estímulo leve.",
+    city: "São Paulo",
+    state: "SP",
+    neighborhood: "Perdizes",
+    service: "treino",
+    services: ["treino"],
+    price: 170,
+    priceUnit: "sessão",
+    serviceRates: { treino: 170 },
+    rating: 4.99,
+    reviewCount: 91,
+    images: [
+      "/images/pet/dog1.jpg",
+      "/images/pet/l9.jpg",
+      "/images/pet/dog3.jpg",
+      "/images/pet/l1.jpg",
+      "/images/pet/dogcat.jpg",
+    ],
+    capacity: 2,
+    species: ["caes"],
+    petSizes: ["pequeno", "medio", "grande"],
+    onlyCats: false,
+    yard: false,
+    typicalDay:
+      "Revisão do combinado anterior, aquecimento com comandos fáceis, treino prático e brincadeira de recompensa. Nos últimos 10 minutos, a família pratica junto e recebe o plano da semana.",
+    experience:
+      "Adestrador com método positivo há 8 anos, especializado em filhotes e cães reativos no passeio.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
+    amenities: [
+      "Sessão individual de 1 hora",
+      "Método positivo, sem punição",
+      "Plano de exercícios por escrito",
+      "Orientação para toda a família",
+      "Atende filhotes e cães idosos",
+      "Atende zona oeste e centro",
+    ],
+    host: {
+      name: "André Moreira",
+      avatar: "/images/avatars/felipe.jpg",
+      since: 2018,
+      superhost: true,
+      backgroundCheck: "avancado",
+      repeatClientsPct: 81,
+      responseRate: 99,
+      bio: "Adestrador com método positivo e pai do Bento. Meu trabalho é ensinar o cão e a família a se entenderem.",
+      responseTime: "Responde em até 30 minutos",
+    },
+    reviews: [
+      {
+        id: "treino-perdizes-1",
+        author: "Fernanda Lima",
+        pet: "Cacau, filhote de 5 meses",
+        rating: 5,
+        date: "Dezembro de 2026",
+        text: "Em três sessões o Cacau já sentava e esperava a comida. O André explica tudo com calma e a família inteira aprende junto.",
+      },
+      {
+        id: "treino-perdizes-2",
+        author: "Rafael Souza",
+        pet: "Bidu, SRD de 3 anos",
+        rating: 5,
+        date: "Novembro de 2026",
+        text: "O Bidu puxava muito na coleira. Com o plano que o André deixou, a gente conseguiu passear sem briga em duas semanas.",
+      },
+      {
+        id: "treino-perdizes-3",
+        author: "Cláudia Rocha",
+        pet: "Mel, golden de 9 anos",
+        rating: 5,
+        date: "Outubro de 2026",
+        text: "A Mel é idosa e o André adaptou tudo no ritmo dela. Sessões leves, carinhosas e muito eficientes.",
+      },
+    ],
+  },
+  {
+    id: "treino-rio-botafogo",
+    title: "Adestramento no Rio com Diego",
+    description:
+      "Treinamento individual em casa para cães de todos os portes, com foco em obediência básica, falta de pulo nas visitas e passeio sem puxão. Diego usa reforço positivo e ensina a família a ler o corpo do cão. As sessões duram uma hora e acontecem no ritmo do seu pet, com exercícios curtos e muita recompensa.",
+    city: "Rio de Janeiro",
+    state: "RJ",
+    neighborhood: "Flamengo",
+    service: "treino",
+    services: ["treino"],
+    price: 160,
+    priceUnit: "sessão",
+    serviceRates: { treino: 160 },
+    rating: 4.96,
+    reviewCount: 58,
+    images: [
+      "/images/pet/l6.jpg",
+      "/images/pet/dog2.jpg",
+      "/images/pet/dog3.jpg",
+      "/images/pet/l11.jpg",
+      "/images/pet/dogcat.jpg",
+    ],
+    capacity: 2,
+    species: ["caes"],
+    petSizes: ["pequeno", "medio", "grande"],
+    onlyCats: false,
+    yard: false,
+    typicalDay:
+      "Conversa curta com a família, treino de um comportamento por vez, pausa com água e repetição divertida. Fechamos com um resumo do que treinar até a próxima sessão.",
+    experience:
+      "Adestrador no Rio há 6 anos, com experiência em cães resgatados e reativos.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
+    amenities: [
+      "Sessão individual de 1 hora",
+      "Reforço positivo, sem punição",
+      "Atende em casa ou na rua",
+      "Orientação para a família",
+      "Experiência com cães resgatados",
+      "Agenda de terça a sábado",
+    ],
+    host: {
+      name: "Diego Santana",
+      avatar: "/images/avatars/bruno.jpg",
+      since: 2020,
+      superhost: true,
+      backgroundCheck: "basico",
+      repeatClientsPct: 68,
+      responseRate: 96,
+      bio: "Adestrador no Rio e tutor do Bento. Trabalho com reforço positivo e paciência, sem punição.",
+      responseTime: "Responde em até 2 horas",
+    },
+    reviews: [
+      {
+        id: "treino-rio-1",
+        author: "Tatiana Mendes",
+        pet: "Nino, pinscher de 2 anos",
+        rating: 5,
+        date: "Novembro de 2026",
+        text: "O Nino pulava em todo mundo que chegava. Com duas sessões do Diego, já melhorou muito. Ele é super paciente.",
+      },
+      {
+        id: "treino-rio-2",
+        author: "Paulo Henrique",
+        pet: "Zeca, SRD de 5 anos",
+        rating: 5,
+        date: "Outubro de 2026",
+        text: "O Zeca é resgatado e medroso. O Diego respeitou o tempo dele e ganhou confiança aos poucos. Valeu cada sessão.",
+      },
+    ],
+  },
 ];
+
+export const SERVICE_PAGES: Record<
+  ServiceId,
+  { headline: string; intro: string; includes: string[] }
+> = {
+  hospedagem: {
+    headline: "Hospedagem na casa do anfitrião",
+    intro:
+      "Para viagens longas ou uma noite fora: seu cão ou gato dorme em casa de gente de confiança, com rotina, colo e atualizações diárias.",
+    includes: [
+      "Pet dorme dentro da casa do anfitrião",
+      "Rotina de comida, água e remédios combinada antes",
+      "Fotos e recadinhos durante a estadia",
+      "Datas ocupadas bloqueadas no calendário",
+    ],
+  },
+  creche: {
+    headline: "Creche com dia de brincadeira",
+    intro:
+      "Seu pet passa o dia em companhia, gasta energia e volta para casa cansado e feliz. Perfeito para quem trabalha fora ou tem compromisso durante o dia.",
+    includes: [
+      "Turma pequena e supervisionada",
+      "Brincadeiras e soneca em ambiente seguro",
+      "Atualizações com fotos durante o dia",
+      "Ideal para cães e gatos de porte pequeno e médio",
+    ],
+  },
+  passeio: {
+    headline: "Passeio com quem entende de cão",
+    intro:
+      "Passeios individualizados com foco em sniffari, ritmo do seu cão e segurança. O passeador busca e devolve o pet em casa.",
+    includes: [
+      "Busca e devolução em casa",
+      "Passeio de 1 hora no ritmo do seu cão",
+      "Foto e resumo do passeio no fim",
+      "Experiência com cães reativos e de todos os portes",
+    ],
+  },
+  visita: {
+    headline: "Visitas em casa",
+    intro:
+      "Para pets que ficam melhor no próprio território. O cuidador vai até a sua casa para comida, água, remédios, limpeza e companhia.",
+    includes: [
+      "Visitas de até 1 hora",
+      "Rotina de alimentação e medicação",
+      "Troca de água e limpeza da caixa de areia",
+      "Relatório com fotos a cada visita",
+    ],
+  },
+  casa: {
+    headline: "Cuidado na sua casa",
+    intro:
+      "O anfitrião se muda para a sua casa durante a viagem. Seu pet mantém a rotina e o seu lar continua cuidado, do jeito que estava.",
+    includes: [
+      "Anfitrião dorme na sua casa",
+      "Rotina completa do pet mantida",
+      "Rotina da casa combinada com antecedência",
+      "Atualizações diárias por mensagem",
+    ],
+  },
+  treino: {
+    headline: "Treinamento privado e positivo",
+    intro:
+      "Sessões individuais com trazadores de método positivo para cães e gatos. O treinador vai até a sua casa e ensina a família junto.",
+    includes: [
+      "Sessão individual de 1 hora",
+      "Método positivo, sem punição",
+      "Plano de exercícios para fazer entre sessões",
+      "Orientação para toda a família",
+    ],
+  },
+};
 
 export const TESTIMONIALS = [
   {
@@ -1084,4 +1550,17 @@ export function listingHref(id: string): string {
   return STATIC_LISTING_IDS.has(id)
     ? `/listings/${id}`
     : `/listings/local?id=${encodeURIComponent(id)}`;
+}
+
+/**
+ * Link to a conversation. Conversations with known listings are
+ * pre-rendered (`conv-<listingId>`); a conversation with a place published
+ * in the browser only exists in localStorage, so it uses the generic
+ * client route with the id in the query.
+ */
+export function conversationHref(id: string): string {
+  const listingId = id.startsWith("conv-") ? id.slice("conv-".length) : "";
+  return STATIC_LISTING_IDS.has(listingId)
+    ? `/mensagens/${id}`
+    : `/mensagens/local?id=${encodeURIComponent(id)}`;
 }

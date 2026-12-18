@@ -15,7 +15,12 @@ import {
 } from "react-icons/lu";
 
 import { usePetSearch } from "@/app/hooks/usePetUI";
-import { DESTINATIONS } from "./data";
+import {
+  DESTINATIONS,
+  SERVICE_IDS,
+  SERVICE_META,
+  type ServiceId,
+} from "./data";
 import {
   billableUnits,
   defaultRange,
@@ -25,7 +30,12 @@ import {
 } from "./format";
 import PetCalendar from "./PetCalendar";
 
-const STEPS = ["Onde", "Quando", "Quem"] as const;
+const STEPS = ["Serviço", "Onde", "Quando", "Quem"] as const;
+const LAST_STEP = STEPS.length - 1;
+
+function isServiceId(value: string | null): value is ServiceId {
+  return Boolean(value && (SERVICE_IDS as string[]).includes(value));
+}
 
 const SearchModal = () => {
   const isOpen = usePetSearch((state) => state.isOpen);
@@ -44,7 +54,13 @@ const SearchDialog = () => {
   const storeStep = usePetSearch((state) => state.step);
   const setStoreStep = usePetSearch((state) => state.setStep);
 
-  const [step, setStep] = useState(() => Math.min(2, Math.max(0, storeStep)));
+  const [step, setStep] = useState(() =>
+    Math.min(LAST_STEP, Math.max(0, storeStep)),
+  );
+  const [service, setService] = useState<ServiceId | "todos">(() => {
+    const current = params?.get("cat") ?? "";
+    return isServiceId(current) ? current : "todos";
+  });
   const [destination, setDestination] = useState(() => params?.get("q") ?? "");
   const [pets, setPets] = useState(() => {
     const value = Number(params?.get("pets") ?? 1);
@@ -59,7 +75,11 @@ const SearchDialog = () => {
 
   const [range, setRange] = useState<Range>(() =>
     initialDates
-      ? { startDate: initialDates.start, endDate: initialDates.end, key: "selection" }
+      ? {
+          startDate: initialDates.start,
+          endDate: initialDates.end,
+          key: "selection",
+        }
       : defaultRange(),
   );
   const [datesTouched, setDatesTouched] = useState(Boolean(initialDates));
@@ -88,10 +108,12 @@ const SearchDialog = () => {
 
   const applySearch = () => {
     const query = new URLSearchParams();
-    const category = params?.get("cat");
+    const previousCategory = params?.get("cat");
 
-    if (category) {
-      query.set("cat", category);
+    if (service !== "todos") {
+      query.set("cat", service);
+    } else if (previousCategory && !isServiceId(previousCategory)) {
+      query.set("cat", previousCategory);
     }
 
     if (destination) {
@@ -109,12 +131,12 @@ const SearchDialog = () => {
     router.push(`/?${query.toString()}#resultados`);
   };
 
+  const units = billableUnits(range.startDate, range.endDate);
   const datesSummary =
     datesTouched && range.startDate && range.endDate
-      ? `${formatRangeShort(range.startDate, range.endDate)} · ${billableUnits(
-          range.startDate,
-          range.endDate,
-        )} ${billableUnits(range.startDate, range.endDate) === 1 ? "noite" : "noites"}`
+      ? `${formatRangeShort(range.startDate, range.endDate)} · ${units} ${
+          units === 1 ? "dia" : "dias"
+        }`
       : "Qualquer data";
 
   return (
@@ -129,8 +151,8 @@ const SearchDialog = () => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Buscar lugares para seu pet"
-        className="flex max-h-[92vh] w-full max-w-[580px] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+        aria-label="Buscar cuidado para seu pet"
+        className="flex max-h-[92vh] w-full max-w-[620px] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
       >
         <div className="flex items-center justify-between px-5 pb-1 pt-4 sm:px-6">
           <p className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">
@@ -146,19 +168,19 @@ const SearchDialog = () => {
           </button>
         </div>
 
-        <div className="flex border-b border-line px-3 sm:px-5">
+        <div className="flex border-b border-line px-2 sm:px-4">
           {STEPS.map((label, index) => (
             <button
               key={label}
               type="button"
               onClick={() => goTo(index)}
-              className={`relative flex-1 px-3 py-3.5 text-sm font-extrabold transition ${
+              className={`relative flex-1 px-2 py-3.5 text-sm font-extrabold transition ${
                 step === index ? "text-ink" : "text-muted hover:text-ink"
               }`}
             >
               {label}
               <span
-                className={`absolute inset-x-4 bottom-0 h-[3px] rounded-full transition ${
+                className={`absolute inset-x-2 bottom-0 h-[3px] rounded-full transition ${
                   step === index ? "bg-coral" : "bg-transparent"
                 }`}
               />
@@ -168,6 +190,97 @@ const SearchDialog = () => {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-6">
           {step === 0 && (
+            <div>
+              <h2 className="font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+                Que tipo de cuidado você precisa?
+              </h2>
+              <p className="mt-1.5 text-sm text-muted">
+                Escolha um serviço ou veja todas as opções disponíveis.
+              </p>
+
+              <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => setService("todos")}
+                  aria-pressed={service === "todos"}
+                  className={`flex items-center gap-2.5 rounded-2xl border-2 px-3.5 py-3 text-left transition ${
+                    service === "todos"
+                      ? "border-coral bg-coral-soft/60"
+                      : "border-line bg-white hover:border-ink/25"
+                  }`}
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-coral-soft text-coral-dark">
+                    <LuPawPrint size={17} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 text-sm font-extrabold text-ink">
+                    Todos os serviços
+                  </span>
+                </button>
+
+                {SERVICE_IDS.map((id) => {
+                  const meta = SERVICE_META[id];
+                  const Icon = meta.icon;
+                  const selected = service === id;
+
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setService(id)}
+                      aria-pressed={selected}
+                      className={`flex items-center gap-2.5 rounded-2xl border-2 px-3.5 py-3 text-left transition ${
+                        selected
+                          ? "border-coral bg-coral-soft/60"
+                          : "border-line bg-white hover:border-ink/25"
+                      }`}
+                    >
+                      <span
+                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                          selected ? "bg-coral text-white" : "bg-sand text-ink"
+                        }`}
+                      >
+                        <Icon size={17} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 text-sm font-extrabold leading-tight text-ink">
+                        {meta.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                {(
+                  [
+                    { id: "quintal", label: "Casas com quintal" },
+                    { id: "gatos", label: "Só gatos" },
+                    { id: "filhotes", label: "Aceita filhotes" },
+                    { id: "idosos", label: "Aceita idosos" },
+                  ] as const
+                ).map((item) => {
+                  const active = params?.get("cat") === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() =>
+                        router.push(`/?cat=${item.id}#resultados`)
+                      }
+                      className={`rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        active
+                          ? "border-ink bg-ink text-cream"
+                          : "border-line text-ink hover:border-ink/30"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
             <div>
               <h2 className="font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">
                 Para onde seu pet vai?
@@ -199,7 +312,11 @@ const SearchDialog = () => {
                     </span>
                   </span>
                   {destination === "" && (
-                    <LuCheck size={18} className="text-coral-dark" aria-hidden="true" />
+                    <LuCheck
+                      size={18}
+                      className="text-coral-dark"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
 
@@ -220,9 +337,7 @@ const SearchDialog = () => {
                     >
                       <span
                         className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${
-                          selected
-                            ? "bg-coral text-white"
-                            : "bg-sand text-ink"
+                          selected ? "bg-coral text-white" : "bg-sand text-ink"
                         }`}
                       >
                         <LuMapPin size={15} aria-hidden="true" />
@@ -242,17 +357,19 @@ const SearchDialog = () => {
             </div>
           )}
 
-          {step === 1 && (
+          {step === 2 && (
             <div>
               <h2 className="font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">
-                Quando você viaja?
+                Quando você precisa?
               </h2>
               <p className="mt-1.5 text-sm text-muted">
                 Mostramos só os lugares livres para essas datas.
               </p>
 
               <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-sand/70 px-4 py-3">
-                <p className="text-sm font-extrabold text-ink">{datesSummary}</p>
+                <p className="text-sm font-extrabold text-ink">
+                  {datesSummary}
+                </p>
                 {datesTouched && (
                   <button
                     type="button"
@@ -279,17 +396,17 @@ const SearchDialog = () => {
 
               {!datesTouched && (
                 <p className="mt-3 text-xs leading-relaxed text-muted">
-                  Sem datas escolhidas, a busca mostra todas as opções. Clique em
-                  um dia de entrada e outro de saída para filtrar.
+                  Sem datas escolhidas, a busca mostra todas as opções. Clique
+                  em um dia de entrada e outro de saída para filtrar.
                 </p>
               )}
             </div>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <div>
               <h2 className="font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">
-                Quem vai se hospedar?
+                Quantos pets vão?
               </h2>
               <p className="mt-1.5 text-sm text-muted">
                 Conte quantos pets vão ficar no mesmo lugar.
@@ -298,9 +415,7 @@ const SearchDialog = () => {
               <div className="mt-5 flex items-center justify-between rounded-2xl border-2 border-line px-4 py-4">
                 <div>
                   <p className="text-base font-extrabold text-ink">Pets</p>
-                  <p className="text-sm text-muted">
-                    Cães e gatos, no total
-                  </p>
+                  <p className="text-sm text-muted">Cães e gatos, no total</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -335,6 +450,14 @@ const SearchDialog = () => {
                   Resumo da busca
                 </p>
                 <dl className="mt-3 space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-muted">Serviço</dt>
+                    <dd className="font-extrabold text-ink">
+                      {service === "todos"
+                        ? "Todos os serviços"
+                        : SERVICE_META[service].label}
+                    </dd>
+                  </div>
                   <div className="flex items-center justify-between gap-4">
                     <dt className="text-muted">Destino</dt>
                     <dd className="font-extrabold text-ink">
@@ -377,7 +500,7 @@ const SearchDialog = () => {
             </span>
           )}
 
-          {step < 2 ? (
+          {step < LAST_STEP ? (
             <button
               type="button"
               onClick={() => goTo(step + 1)}

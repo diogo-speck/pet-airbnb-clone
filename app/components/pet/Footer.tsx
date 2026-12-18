@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LuArrowUpRight } from "react-icons/lu";
 
 import { useHostModal } from "@/app/hooks/usePetUI";
-import { CATEGORIES, DESTINATIONS } from "./data";
+import { DESTINATIONS, SERVICE_IDS, SERVICE_META } from "./data";
 import Logo from "./Logo";
 
 const linkClass =
@@ -12,9 +12,10 @@ const linkClass =
 
 const PetFooter = () => {
   const openHost = useHostModal((state) => state.onOpen);
-  const explore = CATEGORIES.filter((item) =>
-    ["hospedagem", "creche", "passeio", "visita", "quintal"].includes(item.key),
-  );
+  const explore = SERVICE_IDS.map((id) => ({
+    key: id,
+    label: SERVICE_META[id].label,
+  }));
 
   return (
     <footer className="mt-24 bg-ink text-cream">
@@ -38,14 +39,7 @@ const PetFooter = () => {
             <ul className="mt-4 space-y-2.5">
               {explore.map((item) => (
                 <li key={item.key}>
-                  <Link
-                    href={
-                      item.key === "todos"
-                        ? "/#resultados"
-                        : `/?cat=${item.key}#resultados`
-                    }
-                    className={linkClass}
-                  >
+                  <Link href={`/servicos/${item.key}`} className={linkClass}>
                     {item.label}
                   </Link>
                 </li>
@@ -87,17 +81,41 @@ const PetFooter = () => {
                 </Link>
               </li>
               <li>
-                <Link href="/#como-funciona" className={linkClass}>
-                  Como funciona
+                <Link href="/pets" className={linkClass}>
+                  Meus pets
+                </Link>
+              </li>
+              <li>
+                <Link href="/mensagens" className={linkClass}>
+                  Mensagens
+                </Link>
+              </li>
+              <li>
+                <Link href="/ajuda" className={linkClass}>
+                  Central de ajuda
+                </Link>
+              </li>
+              <li>
+                <Link href="/seguranca" className={linkClass}>
+                  Segurança e garantia
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/seja-anfitriao"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-sun transition hover:text-cream"
+                >
+                  Quero ser anfitrião
+                  <LuArrowUpRight size={15} aria-hidden="true" />
                 </Link>
               </li>
               <li>
                 <button
                   type="button"
                   onClick={openHost}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-sun transition hover:text-cream"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-cream/70 transition hover:text-cream"
                 >
-                  Seja um anfitrião
+                  Publicar meu espaço
                   <LuArrowUpRight size={15} aria-hidden="true" />
                 </button>
               </li>

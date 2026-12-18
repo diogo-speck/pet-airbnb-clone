@@ -17,6 +17,7 @@ import { useHostModal } from "@/app/hooks/usePetUI";
 import { useDemo } from "./DemoProvider";
 import {
   DESTINATIONS,
+  SERVICE_IDS,
   SERVICE_META,
   listingHref,
   type PetListing,
@@ -24,7 +25,7 @@ import {
   type SpeciesId,
 } from "./data";
 
-const SERVICES: ServiceId[] = ["hospedagem", "creche", "passeio", "visita"];
+const SERVICES: ServiceId[] = SERVICE_IDS;
 
 const COVERS: { src: string; label: string }[] = [
   { src: "/images/pet/l1.jpg", label: "Quintal" },
@@ -72,6 +73,12 @@ const COVER_GALLERY: Record<string, string[]> = {
     "/images/pet/dog1.jpg",
     "/images/pet/int5.jpg",
   ],
+  "/images/pet/l7.jpg": [
+    "/images/pet/int2.jpg",
+    "/images/pet/int4.jpg",
+    "/images/pet/dogcat.jpg",
+    "/images/pet/cat1.jpg",
+  ],
 };
 
 const DEFAULT_COVER: Record<ServiceId, string> = {
@@ -79,6 +86,8 @@ const DEFAULT_COVER: Record<ServiceId, string> = {
   creche: "/images/pet/l4.jpg",
   passeio: "/images/pet/l9.jpg",
   visita: "/images/pet/l10.jpg",
+  casa: "/images/pet/l7.jpg",
+  treino: "/images/pet/l9.jpg",
 };
 
 const inputClass =
@@ -190,6 +199,12 @@ const HostDialog = () => {
       services: allServices(),
       price: Math.min(5000, numericPrice),
       priceUnit: unit,
+      serviceRates: {
+        [service]: Math.min(5000, numericPrice),
+        ...(service === "creche"
+          ? { hospedagem: Math.min(5000, numericPrice + 50) }
+          : {}),
+      },
       rating: 5,
       reviewCount: 0,
       isNew: true,

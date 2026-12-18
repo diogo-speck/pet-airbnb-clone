@@ -9,9 +9,9 @@ import {
 } from "react-icons/lu";
 
 export const metadata = {
-  title: "Central de ajuda | Colo",
+  title: "Central de ajuda | HospedaPet",
   description:
-    "Respostas sobre reservas, pagamento, Meet & Greet, mensagens, segurança e como ser anfitrião no Colo.",
+    "Respostas sobre reservas, pagamento, Meet & Greet, mensagens, segurança e como ser anfitrião no HospedaPet.",
 };
 
 const SECTIONS: {
@@ -24,19 +24,19 @@ const SECTIONS: {
     icon: LuPawPrint,
     items: [
       {
-        question: "O que é o Colo?",
+        question: "O que é o HospedaPet?",
         answer:
-          "O Colo é um marketplace de cuidado pet: você encontra anfitriões locais para hospedagem, creche, passeio, visitas em casa, cuidado na sua casa e treinamento. A busca permite filtrar por serviço, cidade, datas, porte, quintal, filhotes, idosos e aplicação de medicação.",
+          "O HospedaPet é um marketplace de cuidado pet: você encontra anfitriões locais para hospedagem, creche, passeio, visitas em casa, cuidado na sua casa e treinamento. A busca permite filtrar por serviço, cidade, datas, porte, quintal, filhotes, idosos e aplicação de medicação.",
       },
       {
-        question: "Quais pets o Colo atende?",
+        question: "Quais pets o HospedaPet atende?",
         answer:
           "O foco são cães e gatos de qualquer idade, de filhotes a idosos. Cada anfitrião informa quais espécies e portes recebe, além de condições como quintal fechado e aplicação de medicação.",
       },
       {
         question: "Preciso criar conta?",
         answer:
-          "Nesta demonstração, não. Favoritos, reservas, pets, mensagens e avaliações ficam salvas no localStorage do seu navegador, na chave colo-demo-v1.",
+          "Nesta demonstração, não. Favoritos, reservas, pets, mensagens e avaliações ficam salvas no localStorage do seu navegador, na chave hospedapet-demo-v1.",
       },
     ],
   },
@@ -97,9 +97,9 @@ const SECTIONS: {
           "Cada anfitrião mostra o nível de verificação no perfil: básica (selo azul) ou avançada (selo dourado). É um sinal para avaliar a confiabilidade junto com avaliações e histórico.",
       },
       {
-        question: "O que é a Garantia Colo?",
+        question: "O que é a Garantia HospedaPet?",
         answer:
-          "Toda reserva pelo Colo inclui a Garantia Colo, com reembolso de até R$ 25.000 para gastos veterinários elegíveis, além de suporte 24 horas por dia.",
+          "Toda reserva pelo HospedaPet inclui a Garantia HospedaPet, com reembolso de até R$ 25.000 para gastos veterinários elegíveis, além de suporte 24 horas por dia.",
       },
       {
         question: "As avaliações são verificadas?",
@@ -136,7 +136,7 @@ const HELP_LINKS = [
     href: "/seguranca",
     icon: LuShieldCheck,
     title: "Segurança e garantia",
-    text: "Verificações, Garantia Colo e suporte 24/7.",
+    text: "Verificações, Garantia HospedaPet e suporte 24/7.",
   },
   {
     href: "/mensagens",

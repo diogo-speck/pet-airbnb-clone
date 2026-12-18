@@ -6,7 +6,7 @@ import type { User } from "@prisma/client";
 import { prisma } from "./db";
 import type { SessionUser } from "./pet-types";
 
-const COOKIE_NAME = "colo_session";
+const COOKIE_NAME = "hospedapet_session";
 const SESSION_DAYS = 30;
 
 export async function hashPassword(password: string) {

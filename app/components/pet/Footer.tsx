@@ -139,7 +139,7 @@ const PetFooter = () => {
         </div>
 
         <div className="mt-12 flex flex-col gap-2 border-t border-cream/10 pt-6 text-xs text-cream/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Colo. Projeto demonstrativo.</p>
+          <p>© 2026 HospedaPet. Projeto demonstrativo.</p>
           <p>Reservas, pagamentos e avaliações são simulados nesta versão.</p>
         </div>
       </div>

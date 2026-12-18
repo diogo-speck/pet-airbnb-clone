@@ -279,8 +279,8 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
                 className="mt-0.5 shrink-0 text-moss"
                 aria-hidden="true"
               />
-              Nunca envie dinheiro por fora do Colo. Toda reserva tem a Garantia
-              Colo e suporte 24/7.
+              Nunca envie dinheiro por fora do HospedaPet. Toda reserva tem a Garantia
+              HospedaPet e suporte 24/7.
             </p>
           </div>
         )}

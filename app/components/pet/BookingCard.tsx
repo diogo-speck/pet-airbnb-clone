@@ -367,7 +367,7 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
             className="mt-0.5 shrink-0 text-moss"
             aria-hidden="true"
           />
-          Garantia Colo incluída: Plano B pré-aprovado na mesma região e
+          Garantia HospedaPet incluída: Plano B pré-aprovado na mesma região e
           pagamento simulado. A reserva fica salva na sua conta.
         </p>
       </div>

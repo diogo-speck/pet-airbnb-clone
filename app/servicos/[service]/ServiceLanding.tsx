@@ -50,7 +50,7 @@ const ServiceLanding: React.FC<ServiceLandingProps> = ({ service }) => {
     },
     {
       icon: LuCalendarDays,
-      title: "Reserve pelo Colo",
+      title: "Reserve pelo HospedaPet",
       text: "Escolha as datas, veja o valor com a taxa e confirme. A reserva fica salva no seu navegador.",
     },
   ];
@@ -74,7 +74,7 @@ const ServiceLanding: React.FC<ServiceLandingProps> = ({ service }) => {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-cream/10 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-sun">
               <Icon size={14} aria-hidden="true" />
-              Serviço do Colo
+              Serviço do HospedaPet
             </span>
             <h1 className="mt-5 font-display text-[38px] font-semibold leading-[1.02] tracking-[-0.025em] sm:text-[50px]">
               {page.headline}
@@ -194,7 +194,7 @@ const ServiceLanding: React.FC<ServiceLandingProps> = ({ service }) => {
         <p className="mt-6 flex items-start gap-2 text-sm font-bold text-moss">
           <LuShieldCheck size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
           Todo anfitrião passa por verificação de antecedentes e toda reserva
-          tem a Garantia Colo.{" "}
+          tem a Garantia HospedaPet.{" "}
           <Link href="/seguranca" className="underline underline-offset-2">
             Saiba mais
           </Link>
@@ -203,7 +203,7 @@ const ServiceLanding: React.FC<ServiceLandingProps> = ({ service }) => {
 
       <section className="mt-16">
         <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-ink">
-          Outros serviços do Colo
+          Outros serviços do HospedaPet
         </h2>
         <div className="mt-5 flex flex-wrap gap-2.5">
           {SERVICE_IDS.filter((id) => id !== service).map((id) => {

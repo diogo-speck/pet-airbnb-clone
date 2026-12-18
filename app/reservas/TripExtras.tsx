@@ -85,7 +85,7 @@ const TripExtras: React.FC<TripExtrasProps> = ({
     await onFailover();
     setFailoverBusy(false);
     setConfirmFailover(false);
-    toast.success("Plano B acionado. A diferença da diária fica com a Garantia Colo.");
+    toast.success("Plano B acionado. A diferença da diária fica com a Garantia HospedaPet.");
   };
 
   const handleReport = async () => {
@@ -139,7 +139,7 @@ const TripExtras: React.FC<TripExtrasProps> = ({
           </p>
           <p className="mt-1 font-semibold text-muted">
             A estadia foi transferida para o anfitrião reserva. A diferença da
-            diária fica por conta da Garantia Colo.
+            diária fica por conta da Garantia HospedaPet.
           </p>
         </div>
       ) : (

@@ -6,7 +6,7 @@ export const dynamic = "force-static";
 
 export function GET() {
   return Response.json(
-    { error: "API legada indisponível na versão estática do Colo." },
+    { error: "API legada indisponível na versão estática do HospedaPet." },
     { status: 410 },
   );
 }

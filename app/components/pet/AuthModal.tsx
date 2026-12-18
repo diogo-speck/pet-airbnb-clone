@@ -100,7 +100,7 @@ const AuthDialog = () => {
       await refresh();
       toast.success(
         mode === "register"
-          ? "Conta criada. Bem-vindo ao Colo!"
+          ? "Conta criada. Bem-vindo ao HospedaPet!"
           : "Que bom te ver de novo!",
       );
       close();
@@ -127,7 +127,7 @@ const AuthDialog = () => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={mode === "register" ? "Criar conta no Colo" : "Entrar no Colo"}
+        aria-label={mode === "register" ? "Criar conta no HospedaPet" : "Entrar no HospedaPet"}
         className="flex max-h-[94vh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
@@ -137,7 +137,7 @@ const AuthDialog = () => {
             </span>
             <div>
               <p className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">
-                {mode === "register" ? "Criar conta" : "Entrar no Colo"}
+                {mode === "register" ? "Criar conta" : "Entrar no HospedaPet"}
               </p>
               <p className="text-xs text-muted">
                 {mode === "register"

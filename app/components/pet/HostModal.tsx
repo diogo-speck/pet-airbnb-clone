@@ -310,7 +310,7 @@ const HostDialog = () => {
         avatar: "/images/avatars/voce.jpg",
         since: 2026,
         superhost: false,
-        bio: "Novo anfitrião no Colo. Este espaço foi publicado na plataforma.",
+        bio: "Novo anfitrião no HospedaPet. Este espaço foi publicado na plataforma.",
         responseTime: "Responde em até 1 hora",
       },
       reviews: [],
@@ -336,13 +336,13 @@ const HostDialog = () => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Seja um anfitrião do Colo"
+        aria-label="Seja um anfitrião do HospedaPet"
         className="flex max-h-[94vh] w-full max-w-[720px] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-7">
           <div>
             <p className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">
-              Seja um anfitrião do Colo
+              Seja um anfitrião do HospedaPet
             </p>
             <p className="text-xs text-muted">
               Seu espaço no ar em poucos passos.

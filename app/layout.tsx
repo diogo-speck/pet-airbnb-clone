@@ -26,9 +26,9 @@ const fraunces = Fraunces({
 
 
 export const metadata: Metadata = {
-  title: "Colo | Hospedagem pet com cara de casa",
+  title: "HospedaPet | Hospedagem pet com cara de casa",
   description:
-    "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Toca Sênior, Território Exótico e Santuário 1x1 no Colo.",
+    "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Toca Sênior, Território Exótico e Santuário 1x1 no HospedaPet.",
 };
 
 export default function RootLayout({

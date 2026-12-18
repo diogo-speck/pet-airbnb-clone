@@ -194,7 +194,7 @@ const BecomeSitterClient = () => {
                 <dd className="font-bold text-ink">{brl(gross)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted">Taxa do Colo (10%)</dt>
+                <dt className="text-muted">Taxa do HospedaPet (10%)</dt>
                 <dd className="font-bold text-ink">− {brl(gross - net)}</dd>
               </div>
               <div className="flex justify-between gap-4 border-t border-line pt-2 text-base">
@@ -290,7 +290,7 @@ const BecomeSitterClient = () => {
               <LuShieldCheck size={18} aria-hidden="true" />
             </span>
             <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-ink">
-              Por que ser anfitrião no Colo
+              Por que ser anfitrião no HospedaPet
             </h2>
           </div>
           <ul className="mt-5 space-y-3.5 text-sm font-semibold text-ink">
@@ -299,7 +299,7 @@ const BecomeSitterClient = () => {
               "Mensagens diretas com os tutores antes de aceitar",
               "Meet & Greet gratuito para conhecer o pet e o tutor",
               "Calendário com datas ocupadas bloqueadas automaticamente",
-              "Garantia Colo e suporte 24/7 para mais tranquilidade",
+              "Garantia HospedaPet e suporte 24/7 para mais tranquilidade",
               "Publicação gratuita e sem burocracia",
             ].map((item) => (
               <li key={item} className="flex items-start gap-2.5">

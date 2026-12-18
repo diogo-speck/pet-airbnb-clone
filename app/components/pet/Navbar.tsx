@@ -7,11 +7,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LuCalendarDays,
   LuChevronDown,
+  LuHandCoins,
   LuHeart,
   LuHouse,
+  LuInfo,
   LuMenu,
+  LuMessageSquare,
   LuPawPrint,
   LuSearch,
+  LuShieldCheck,
 } from "react-icons/lu";
 
 import { useHostModal, usePetSearch } from "@/app/hooks/usePetUI";
@@ -41,7 +45,8 @@ function useSearchSummary() {
 const PetNavbar = () => {
   const openSearch = usePetSearch((state) => state.open);
   const openHost = useHostModal((state) => state.onOpen);
-  const { favorites } = useDemo();
+  const { favorites, conversations } = useDemo();
+  const unread = conversations.reduce((total, item) => total + item.unread, 0);
   const summary = useSearchSummary();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -89,7 +94,7 @@ const PetNavbar = () => {
           <div className="flex h-[52px] w-full max-w-[590px] items-center rounded-full border border-line bg-white shadow-[0_3px_14px_rgba(34,48,42,0.07)] transition hover:shadow-[0_6px_20px_rgba(34,48,42,0.11)]">
             <button
               type="button"
-              onClick={() => openSearch(0)}
+              onClick={() => openSearch(1)}
               className="h-full min-w-0 flex-1 rounded-full px-5 text-left transition hover:bg-sand/70"
             >
               <span className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">
@@ -102,7 +107,7 @@ const PetNavbar = () => {
             <span className="h-6 w-px shrink-0 bg-line" aria-hidden="true" />
             <button
               type="button"
-              onClick={() => openSearch(1)}
+              onClick={() => openSearch(2)}
               className="h-full w-[142px] shrink-0 rounded-full px-4 text-left transition hover:bg-sand/70"
             >
               <span className="block text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">
@@ -115,7 +120,7 @@ const PetNavbar = () => {
             <span className="h-6 w-px shrink-0 bg-line" aria-hidden="true" />
             <button
               type="button"
-              onClick={() => openSearch(2)}
+              onClick={() => openSearch(3)}
               className="flex h-full min-w-0 flex-1 items-center justify-between gap-2 rounded-full pl-4 pr-2 text-left transition hover:bg-sand/70"
             >
               <span className="min-w-0">
@@ -232,15 +237,58 @@ const PetNavbar = () => {
                 Minhas reservas
               </Link>
               <Link
-                href="/#como-funciona"
+                href="/pets"
                 role="menuitem"
                 onClick={closeMenu}
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
               >
                 <LuPawPrint size={16} aria-hidden="true" />
+                Meus pets
+              </Link>
+              <Link
+                href="/mensagens"
+                role="menuitem"
+                onClick={closeMenu}
+                className="flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <LuMessageSquare size={16} aria-hidden="true" />
+                  Mensagens
+                </span>
+                {unread > 0 && (
+                  <span className="rounded-full bg-moss px-2 py-0.5 text-[11px] font-extrabold text-white">
+                    {unread}
+                  </span>
+                )}
+              </Link>
+              <Link
+                href="/#como-funciona"
+                role="menuitem"
+                onClick={closeMenu}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
+              >
+                <LuInfo size={16} aria-hidden="true" />
                 Como funciona
               </Link>
+              <Link
+                href="/seguranca"
+                role="menuitem"
+                onClick={closeMenu}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
+              >
+                <LuShieldCheck size={16} aria-hidden="true" />
+                Segurança
+              </Link>
               <div className="my-1.5 h-px bg-line" />
+              <Link
+                href="/seja-anfitriao"
+                role="menuitem"
+                onClick={closeMenu}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
+              >
+                <LuHandCoins size={16} aria-hidden="true" />
+                Quero ser anfitrião
+              </Link>
               <button
                 type="button"
                 role="menuitem"
@@ -248,7 +296,7 @@ const PetNavbar = () => {
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-ink transition hover:bg-sand/60"
               >
                 <LuHouse size={16} aria-hidden="true" />
-                Seja um anfitrião
+                Publicar meu espaço
               </button>
             </div>
           )}

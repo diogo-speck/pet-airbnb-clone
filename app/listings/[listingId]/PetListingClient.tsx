@@ -2,20 +2,26 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { IconType } from "react-icons";
 import {
   LuArrowLeft,
-  LuBadgeCheck,
+  LuAward,
+  LuBaby,
   LuCalendarDays,
   LuCamera,
   LuCheck,
   LuChevronLeft,
   LuChevronRight,
+  LuClock,
   LuDog,
+  LuHeartHandshake,
+  LuHeartPulse,
   LuHouse,
   LuMapPin,
   LuMessageCircle,
+  LuMessageSquare,
   LuPawPrint,
   LuShare2,
   LuShieldCheck,
@@ -29,9 +35,16 @@ import toast from "react-hot-toast";
 import BookingCard from "@/app/components/pet/BookingCard";
 import { useDemo } from "@/app/components/pet/DemoProvider";
 import HeartButton from "@/app/components/pet/HeartButton";
+import MeetGreetModal from "@/app/components/pet/MeetGreetModal";
 import {
   SERVICE_META,
   SIZE_LABEL,
+  hostBackgroundCheck,
+  hostRepeatClients,
+  hostResponseRate,
+  hostStarSitter,
+  conversationHref,
+  servicePrice,
   type PetListing,
   type Review,
 } from "@/app/components/pet/data";
@@ -376,11 +389,35 @@ const ReviewCard = ({
 );
 
 const ListingView = ({ listing }: { listing: PetListing }) => {
+  const router = useRouter();
+  const { userReviews, ensureConversation } = useDemo();
+  const [meetOpen, setMeetOpen] = useState(false);
   const meta = SERVICE_META[listing.service];
   const ServiceIcon = meta.icon;
   const host = listing.host;
   const yard = listing.yard;
   const speciesCount = speciesLower(listing);
+  const starSitter = hostStarSitter(host);
+  const backgroundCheck = hostBackgroundCheck(host);
+  const responseRate = hostResponseRate(host);
+  const repeatClients = hostRepeatClients(host, listing.reviewCount);
+  const extraReviews: Review[] = userReviews
+    .filter((review) => review.listingId === listing.id)
+    .map((review) => ({
+      id: review.id,
+      author: review.author,
+      pet: review.pet,
+      rating: review.rating,
+      date: review.date,
+      text: review.text,
+    }));
+  const reviews = [...extraReviews, ...listing.reviews];
+  const reviewCount = listing.reviewCount + extraReviews.length;
+
+  const openMessage = () => {
+    const conversationId = ensureConversation(listing.id);
+    router.push(conversationHref(conversationId));
+  };
 
   const facts: { icon: IconType; title: string; subtitle: string }[] = [
     {
@@ -412,15 +449,50 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
           ? "Na casa do tutor"
           : listing.service === "passeio"
             ? "Busca em casa"
-            : "Ambiente interno",
+            : listing.service === "casa"
+              ? "Dorme na sua casa"
+              : listing.service === "treino"
+                ? "Treino em casa ou na rua"
+                : "Ambiente interno",
       subtitle: yard
         ? "Grama e espaço para correr"
         : listing.service === "visita"
           ? "O anfitrião vai até você"
           : listing.service === "passeio"
             ? "Busca e devolve em casa"
-            : "Sem quintal, com sofá liberado",
+            : listing.service === "casa"
+              ? "Sua rotina e seu lar cuidados"
+              : listing.service === "treino"
+                ? "O treinador vai até você"
+                : "Sem quintal, com sofá liberado",
     },
+    ...(listing.acceptsPuppies
+      ? [
+          {
+            icon: LuBaby,
+            title: "Aceita filhotes",
+            subtitle: "com paciência e adaptação",
+          },
+        ]
+      : []),
+    ...(listing.acceptsSeniors
+      ? [
+          {
+            icon: LuClock,
+            title: "Aceita pets idosos",
+            subtitle: "ritmo leve e cuidado redobrado",
+          },
+        ]
+      : []),
+    ...(listing.offersMedication
+      ? [
+          {
+            icon: LuHeartPulse,
+            title: "Aplica medicação",
+            subtitle: "combinada antes da reserva",
+          },
+        ]
+      : []),
   ];
 
   const onShare = async () => {
@@ -444,6 +516,11 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
 
   return (
     <div className="mx-auto w-full max-w-[1160px] px-5 pb-10 pt-6 sm:px-8 lg:px-10">
+      <MeetGreetModal
+        listing={listing}
+        open={meetOpen}
+        onClose={() => setMeetOpen(false)}
+      />
       <Link
         href="/#resultados"
         className="inline-flex items-center gap-1.5 text-sm font-bold text-muted transition hover:text-ink"
@@ -455,15 +532,21 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
       <div className="mt-5 flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            {host.superhost && (
+            {starSitter && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-coral-soft px-3 py-1.5 text-[11px] font-extrabold text-coral-dark">
-                <LuBadgeCheck size={14} aria-hidden="true" />
-                Superanfitrião
+                <LuAward size={14} aria-hidden="true" />
+                Star Sitter
               </span>
             )}
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-extrabold text-ink">
               <ServiceIcon size={13} aria-hidden="true" />
               {meta.label}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sage px-3 py-1.5 text-[11px] font-extrabold text-moss">
+              <LuShieldCheck size={13} aria-hidden="true" />
+              {backgroundCheck === "avancado"
+                ? "Antecedentes: verificação avançada"
+                : "Antecedentes: verificação básica"}
             </span>
             {listing.isNew && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-sage px-3 py-1.5 text-[11px] font-extrabold text-moss">
@@ -477,7 +560,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
           </h1>
 
           <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted">
-            {listing.reviewCount > 0 ? (
+            {reviewCount > 0 ? (
               <>
                 <span className="inline-flex items-center gap-1 font-extrabold text-ink">
                   <LuStar
@@ -493,7 +576,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="underline decoration-line underline-offset-2">
-                  {listing.reviewCount} avaliações
+                  {reviewCount} avaliações
                 </span>
               </>
             ) : (
@@ -543,22 +626,53 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
                   Cuidado por {host.name}
                 </p>
                 <p className="text-sm text-muted">
-                  {host.superhost ? "Superanfitrião" : "Anfitrião"} · recebe pets
-                  desde {host.since}
+                  {starSitter ? "Star Sitter" : "Anfitrião"} · recebe pets desde{" "}
+                  {host.since}
                 </p>
               </div>
               <span className="ml-auto hidden items-center gap-1.5 rounded-full bg-sage px-3 py-1.5 text-xs font-extrabold text-moss sm:inline-flex">
                 <LuShieldCheck size={14} aria-hidden="true" />
-                Verificado
+                {backgroundCheck === "avancado"
+                  ? "Verificação avançada"
+                  : "Verificação básica"}
               </span>
             </div>
             <p className="mt-4 text-[15px] leading-relaxed text-muted">
               {host.bio}
             </p>
-            <p className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-ink">
-              <LuMessageCircle size={16} className="text-coral" aria-hidden="true" />
-              {host.responseTime}
-            </p>
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-ink">
+              <span className="inline-flex items-center gap-2">
+                <LuMessageCircle size={16} className="text-coral" aria-hidden="true" />
+                {host.responseTime}
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <LuMessageSquare size={16} className="text-coral" aria-hidden="true" />
+                {responseRate}% de resposta
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <LuCheck size={16} className="text-coral" aria-hidden="true" />
+                {repeatClients}% clientes recorrentes
+              </span>
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMeetOpen(true)}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-extrabold text-cream transition hover:bg-moss-dark"
+              >
+                <LuHeartHandshake size={16} aria-hidden="true" />
+                Agendar Meet & Greet grátis
+              </button>
+              <button
+                type="button"
+                onClick={openMessage}
+                className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-5 text-sm font-extrabold text-ink transition hover:border-ink/30"
+              >
+                <LuMessageSquare size={16} aria-hidden="true" />
+                Enviar mensagem
+              </button>
+            </div>
           </section>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -566,6 +680,54 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
               <Fact key={fact.title} {...fact} />
             ))}
           </div>
+
+          {listing.experience && (
+            <section>
+              <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-ink">
+                Experiência com pets
+              </h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-ink/85">
+                {listing.experience}
+              </p>
+            </section>
+          )}
+
+          {listing.typicalDay && (
+            <section className="rounded-3xl border border-line bg-white p-6">
+              <h2 className="font-display text-[24px] font-semibold tracking-[-0.02em] text-ink">
+                Um dia típico
+              </h2>
+              <p className="mt-2.5 text-[15px] leading-relaxed text-ink/85">
+                {listing.typicalDay}
+              </p>
+            </section>
+          )}
+
+          <section className="rounded-3xl bg-moss px-6 py-6 text-cream">
+            <h2 className="font-display text-[24px] font-semibold tracking-[-0.02em]">
+              Reserva com tranquilidade
+            </h2>
+            <ul className="mt-4 space-y-2.5 text-sm font-semibold text-cream/90">
+              <li className="flex items-start gap-2.5">
+                <LuShieldCheck size={17} className="mt-0.5 shrink-0 text-sun" aria-hidden="true" />
+                Garantia Colo: até R$ 25.000 para gastos veterinários elegíveis.
+              </li>
+              <li className="flex items-start gap-2.5">
+                <LuHeartHandshake size={17} className="mt-0.5 shrink-0 text-sun" aria-hidden="true" />
+                Meet & Greet gratuito antes de reservar com um novo anfitrião.
+              </li>
+              <li className="flex items-start gap-2.5">
+                <LuMessageSquare size={17} className="mt-0.5 shrink-0 text-sun" aria-hidden="true" />
+                Suporte 24 horas por dia, todos os dias.
+              </li>
+            </ul>
+            <Link
+              href="/seguranca"
+              className="mt-4 inline-flex items-center gap-1.5 text-sm font-extrabold text-sun underline-offset-4 transition hover:underline"
+            >
+              Ver como cuidamos da segurança
+            </Link>
+          </section>
 
           <hr className="border-line" />
 
@@ -582,26 +744,46 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
 
           <section>
             <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-ink">
-              O que este lugar oferece
+              Serviços e preços
             </h2>
 
             {listing.services.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                 {listing.services.map((serviceId) => {
                   const service = SERVICE_META[serviceId];
                   const Icon = service.icon;
                   return (
-                    <span
+                    <div
                       key={serviceId}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1.5 text-xs font-extrabold text-ink"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3"
                     >
-                      <Icon size={13} className="text-coral-dark" aria-hidden="true" />
-                      {service.label}
-                    </span>
+                      <span className="inline-flex items-center gap-2 text-sm font-extrabold text-ink">
+                        <Icon size={16} className="text-coral-dark" aria-hidden="true" />
+                        {service.label}
+                      </span>
+                      <span className="text-sm text-muted">
+                        <span className="font-extrabold text-ink">
+                          {new Intl.NumberFormat("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                            maximumFractionDigits: 0,
+                          }).format(servicePrice(listing, serviceId))}
+                        </span>{" "}
+                        / {service.unit}
+                      </span>
+                    </div>
                   );
                 })}
               </div>
             )}
+          </section>
+
+          <hr className="border-line" />
+
+          <section>
+            <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-ink">
+              O que este lugar oferece
+            </h2>
 
             <div className="mt-5 grid gap-x-6 gap-y-3.5 sm:grid-cols-2">
               {listing.amenities.map((amenity) => (
@@ -657,11 +839,11 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
           <section>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-ink">
-                {listing.reviews.length > 0
+                {reviews.length > 0
                   ? "Quem já deixou o pet aqui"
                   : "Ainda sem avaliações"}
               </h2>
-              {listing.reviewCount > 0 && (
+              {reviewCount > 0 && (
                 <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-2 text-xs font-extrabold text-ink">
                   <LuStar
                     size={14}
@@ -675,27 +857,26 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
                     maximumFractionDigits: 2,
                   })}
                   <span className="font-semibold text-muted">
-                    · {listing.reviewCount} avaliações
+                    · {reviewCount} avaliações
                   </span>
                 </span>
               )}
             </div>
 
-            {listing.reviews.length > 0 ? (
+            {reviews.length > 0 ? (
               <>
                 <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-moss">
                   <LuShieldCheck size={13} aria-hidden="true" />
-                  Avaliações de estadias na demonstração
+                  Avaliações verificadas de tutores na demonstração
                 </p>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  {listing.reviews.map((review, index) => (
+                  {reviews.map((review, index) => (
                     <ReviewCard
                       key={review.id}
                       review={review}
                       index={index}
                       wide={
-                        listing.reviews.length % 2 === 1 &&
-                        index === listing.reviews.length - 1
+                        reviews.length % 2 === 1 && index === reviews.length - 1
                       }
                     />
                   ))}

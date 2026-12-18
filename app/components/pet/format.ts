@@ -118,6 +118,18 @@ export function formatReviewDate(date: Date) {
   return format(date, "d 'de' MMMM 'de' yyyy", { locale: ptBR });
 }
 
+/** Friendly day label for Meet & Greet dates, e.g. "Sexta-feira, 19 de dezembro". */
+export function formatDayKey(value: string) {
+  const date = parseDateValue(value);
+
+  if (!date) {
+    return "Data a combinar";
+  }
+
+  const label = format(date, "EEEE, d 'de' MMMM", { locale: ptBR });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 export function dayStart(date: Date) {
   return startOfDay(date).getTime();
 }

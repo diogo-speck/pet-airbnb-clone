@@ -2,27 +2,50 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   LuArrowRight,
   LuCalendarDays,
   LuCheck,
+  LuClock,
+  LuHeartHandshake,
+  LuMessageSquare,
   LuPawPrint,
+  LuStar,
+  LuX,
 } from "react-icons/lu";
 import toast from "react-hot-toast";
 
 import { useDemo } from "@/app/components/pet/DemoProvider";
-import { listingHref } from "@/app/components/pet/data";
+import ReviewModal from "@/app/components/pet/ReviewModal";
+import {
+  SERVICE_META,
+  conversationHref,
+  listingHref,
+  type PetListing,
+} from "@/app/components/pet/data";
 import {
   brl,
+  formatDayKey,
   formatRangeLong,
 } from "@/app/components/pet/format";
 import useScrollToTop from "@/app/hooks/useScrollToTop";
 
 const TripsClient = () => {
   useScrollToTop();
-  const { trips, cancelTrip, findListing, ready } = useDemo();
+  const router = useRouter();
+  const {
+    trips,
+    cancelTrip,
+    findListing,
+    ready,
+    meetGreets,
+    cancelMeetGreet,
+    ensureConversation,
+  } = useDemo();
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [reviewListing, setReviewListing] = useState<PetListing | null>(null);
 
   const ordered = useMemo(
     () =>
@@ -39,8 +62,26 @@ const TripsClient = () => {
     toast.success("Reserva cancelada. As datas ficaram livres de novo.");
   };
 
+  const onCancelMeet = (meetGreetId: string) => {
+    cancelMeetGreet(meetGreetId);
+    toast.success("Meet & Greet cancelado.");
+  };
+
+  const openChat = (listingId: string) => {
+    const conversationId = ensureConversation(listingId);
+    router.push(conversationHref(conversationId));
+  };
+
   return (
     <div className="mx-auto w-full max-w-[1160px] px-5 pb-4 pt-8 sm:px-8 md:pt-12 lg:px-10">
+      {reviewListing && (
+        <ReviewModal
+          listing={reviewListing}
+          open={Boolean(reviewListing)}
+          onClose={() => setReviewListing(null)}
+        />
+      )}
+
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-coral-dark">
@@ -50,8 +91,8 @@ const TripsClient = () => {
             Minhas reservas
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
-            Tudo o que está marcado para o seu pet. As reservas ficam salvas
-            neste navegador.
+            Tudo o que está marcado para o seu pet, incluindo os encontros de
+            Meet & Greet. Tudo fica salvo neste navegador.
           </p>
         </div>
         <Link
@@ -62,6 +103,94 @@ const TripsClient = () => {
           <LuArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>
+
+      {ready && meetGreets.length > 0 && (
+        <section className="mt-9">
+          <h2 className="font-display text-[26px] font-semibold tracking-[-0.02em] text-ink">
+            Meets & Greets agendados
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Encontros gratuitos para conhecer o anfitrião antes de reservar.
+          </p>
+          <div className="mt-4 grid gap-3 lg:grid-cols-2">
+            {meetGreets.map((item) => {
+              const listing = findListing(item.listingId);
+
+              if (!listing) {
+                return null;
+              }
+
+              return (
+                <article
+                  key={item.id}
+                  className="rounded-3xl border border-line bg-white p-5 shadow-[0_8px_28px_rgba(34,48,42,0.05)]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sage text-moss">
+                        <LuHeartHandshake size={18} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-extrabold text-ink">
+                          {listing.title}
+                        </p>
+                        <p className="text-xs text-muted">
+                          com {listing.host.name}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sage px-2.5 py-1 text-[11px] font-extrabold text-moss">
+                      <LuCheck size={12} strokeWidth={3} aria-hidden="true" />
+                      Confirmado
+                    </span>
+                  </div>
+                  <p className="mt-4 flex items-center gap-2 text-sm font-bold text-ink">
+                    <LuCalendarDays
+                      size={15}
+                      className="text-coral-dark"
+                      aria-hidden="true"
+                    />
+                    {formatDayKey(item.date)}
+                    <span className="inline-flex items-center gap-1 text-muted">
+                      <LuClock size={14} aria-hidden="true" />
+                      {item.time}
+                    </span>
+                  </p>
+                  {item.note && (
+                    <p className="mt-2 text-sm leading-relaxed text-muted">
+                      “{item.note}”
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Link
+                      href={listingHref(listing.id)}
+                      className="inline-flex h-9 items-center rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"
+                    >
+                      Ver espaço
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => openChat(listing.id)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"
+                    >
+                      <LuMessageSquare size={13} aria-hidden="true" />
+                      Combinar local
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCancelMeet(item.id)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold text-coral-dark transition hover:bg-coral-soft"
+                    >
+                      <LuX size={13} aria-hidden="true" />
+                      Cancelar
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {!ready ? (
         <div className="mt-9 grid gap-5 xl:grid-cols-2">
@@ -103,6 +232,10 @@ const TripsClient = () => {
 
             const start = new Date(trip.startDate);
             const end = new Date(trip.endDate);
+            const serviceId = trip.service ?? listing.service;
+            const service = SERVICE_META[serviceId];
+            const ServiceIcon = service.icon;
+            const unit = service.unit;
 
             return (
               <article
@@ -129,6 +262,10 @@ const TripsClient = () => {
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-sage px-2.5 py-1 text-[11px] font-extrabold text-moss">
                         <LuCheck size={12} strokeWidth={3} aria-hidden="true" />
                         Confirmada
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-2.5 py-1 text-[11px] font-extrabold text-ink">
+                        <ServiceIcon size={12} aria-hidden="true" />
+                        {service.label}
                       </span>
                       {trip.demo && (
                         <span className="rounded-full bg-sun/35 px-2.5 py-1 text-[11px] font-extrabold text-ink">
@@ -162,7 +299,7 @@ const TripsClient = () => {
                           aria-hidden="true"
                         />
                         {trip.pets} {trip.pets === 1 ? "pet" : "pets"} ·{" "}
-                        {trip.nights} {trip.nights === 1 ? "noite" : "noites"} ·
+                        {trip.nights} {trip.nights === 1 ? unit : `${unit}s`} ·
                         com {listing.host.name}
                       </p>
                     </div>
@@ -171,7 +308,8 @@ const TripsClient = () => {
                       <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
                         <div>
                           <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
-                            Total na demonstração
+                            Total ·{" "}
+                            {trip.payment === "cartao" ? "Cartão" : "Pix"}
                           </p>
                           <p className="font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">
                             {brl(trip.totalPrice)}
@@ -200,6 +338,14 @@ const TripsClient = () => {
                           </div>
                         ) : (
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setReviewListing(listing)}
+                              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"
+                            >
+                              <LuStar size={13} aria-hidden="true" />
+                              Avaliar
+                            </button>
                             <Link
                               href={listingHref(listing.id)}
                               className="inline-flex h-10 items-center rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"

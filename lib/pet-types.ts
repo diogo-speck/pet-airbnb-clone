@@ -1,0 +1,73 @@
+import type { PetSizeId, ServiceId, SpeciesId } from "@/app/components/pet/data";
+
+export interface StoredTrip {
+  id: string;
+  listingId: string;
+  startDate: string;
+  endDate: string;
+  totalPrice: number;
+  pets: number;
+  nights: number;
+  createdAt: string;
+  demo?: boolean;
+  service?: ServiceId;
+  payment?: "pix" | "cartao";
+  petIds?: string[];
+  careNotes?: string;
+}
+
+export interface StoredPet {
+  id: string;
+  name: string;
+  species: SpeciesId;
+  size: PetSizeId;
+  age: string;
+  breed?: string;
+  notes?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  from: "tutor" | "host";
+  text: string;
+  at: string;
+}
+
+export interface StoredConversation {
+  id: string;
+  listingId: string;
+  hostName: string;
+  messages: ChatMessage[];
+  unread: number;
+  blocked?: boolean;
+}
+
+export interface StoredMeetGreet {
+  id: string;
+  listingId: string;
+  date: string;
+  time: string;
+  note: string;
+  status: "pendente" | "confirmado" | "cancelado";
+  createdAt: string;
+}
+
+export interface StoredReview {
+  id: string;
+  listingId: string;
+  author: string;
+  pet: string;
+  rating: number;
+  date: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface SessionUser {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  isGuest: boolean;
+  image: string | null;
+}

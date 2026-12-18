@@ -27,3 +27,17 @@ export const useHostModal = create<HostModalState>((set) => ({
   onOpen: () => set({ isOpen: true }),
   onClose: () => set({ isOpen: false }),
 }));
+
+interface AuthModalState {
+  isOpen: boolean;
+  mode: "login" | "register";
+  open: (mode?: "login" | "register") => void;
+  close: () => void;
+}
+
+export const useAuthModal = create<AuthModalState>((set) => ({
+  isOpen: false,
+  mode: "login",
+  open: (mode = "login") => set({ isOpen: true, mode }),
+  close: () => set({ isOpen: false }),
+}));

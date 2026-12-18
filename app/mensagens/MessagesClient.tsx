@@ -41,7 +41,7 @@ const MessagesClient = () => {
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
             Fale com o anfitrião antes, durante e depois da reserva. As
-            conversas ficam salvas neste navegador.
+            conversas ficam salvas na sua conta.
           </p>
         </div>
         <Link

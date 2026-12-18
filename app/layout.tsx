@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Fraunces, Nunito } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 
+import AuthModal from "./components/pet/AuthModal";
 import HostModal from "./components/pet/HostModal";
 import BackToTop from "./components/pet/BackToTop";
 import { DemoProvider } from "./components/pet/DemoProvider";
@@ -27,7 +28,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "Colo | Hospedagem pet com cara de casa",
   description:
-    "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Reserve em poucos toques no Colo.",
+    "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Toca Sênior, Território Exótico e Santuário 1x1 no Colo.",
 };
 
 export default function RootLayout({
@@ -58,6 +59,7 @@ export default function RootLayout({
             <SearchModal />
           </Suspense>
           <HostModal />
+          <AuthModal />
           <Suspense fallback={null}>
             <PetNavbar />
           </Suspense>

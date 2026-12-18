@@ -256,6 +256,9 @@ const SearchDialog = () => {
                     { id: "gatos", label: "Só gatos" },
                     { id: "filhotes", label: "Aceita filhotes" },
                     { id: "idosos", label: "Aceita idosos" },
+                    { id: "senior", label: "Toca Sênior" },
+                    { id: "exoticos", label: "Exóticos" },
+                    { id: "exclusivo", label: "Santuário 1x1" },
                   ] as const
                 ).map((item) => {
                   const active = params?.get("cat") === item.id;

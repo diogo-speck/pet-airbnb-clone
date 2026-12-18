@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LuStar, LuX } from "react-icons/lu";
+import { LuPawPrint, LuX } from "react-icons/lu";
 import toast from "react-hot-toast";
 
 import { useDemo } from "./DemoProvider";
@@ -104,7 +104,7 @@ const ReviewDialog: React.FC<{ listing: PetListing; onClose: () => void }> = ({
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
           <div>
             <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
-              Sua nota
+              Sua nota (patinhas)
             </p>
             <div className="flex items-center gap-1.5">
               {[1, 2, 3, 4, 5].map((value) => (
@@ -112,7 +112,7 @@ const ReviewDialog: React.FC<{ listing: PetListing; onClose: () => void }> = ({
                   key={value}
                   type="button"
                   onClick={() => setRating(value)}
-                  aria-label={`${value} ${value === 1 ? "estrela" : "estrelas"}`}
+                  aria-label={`${value} ${value === 1 ? "patinha" : "patinhas"}`}
                   aria-pressed={rating === value}
                   className={`grid h-11 w-11 place-items-center rounded-full border-2 transition ${
                     value <= rating
@@ -120,7 +120,7 @@ const ReviewDialog: React.FC<{ listing: PetListing; onClose: () => void }> = ({
                       : "border-line text-muted hover:border-ink/25"
                   }`}
                 >
-                  <LuStar
+                  <LuPawPrint
                     size={20}
                     fill={value <= rating ? "currentColor" : "none"}
                     aria-hidden="true"

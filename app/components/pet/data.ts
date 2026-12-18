@@ -2,8 +2,11 @@ import { addDays } from "date-fns";
 import type { IconType } from "react-icons";
 import { datesOverlap } from "./format";
 import {
+  LuAccessibility,
   LuBaby,
   LuBedDouble,
+  LuBird,
+  LuBug,
   LuCat,
   LuClock,
   LuDog,
@@ -11,10 +14,16 @@ import {
   LuFootprints,
   LuGraduationCap,
   LuHeartPulse,
+  LuMoon,
   LuPawPrint,
+  LuShieldCheck,
   LuSofa,
+  LuStethoscope,
   LuSun,
+  LuThermometer,
   LuTrees,
+  LuVolumeX,
+  LuZap,
 } from "react-icons/lu";
 
 export type ServiceId =
@@ -32,9 +41,33 @@ export type CategoryKey =
   | "grandes"
   | "filhotes"
   | "idosos"
-  | "medicacao";
-export type SpeciesId = "caes" | "gatos";
+  | "medicacao"
+  | "senior"
+  | "exoticos"
+  | "exclusivo";
+export type SpeciesId = "caes" | "gatos" | "exoticos";
 export type PetSizeId = "pequeno" | "medio" | "grande";
+export type SpecialtyId = "senior" | "exoticos" | "exclusivo" | "vet";
+export type ExoticSpeciesId =
+  | "aves"
+  | "roedores"
+  | "repteis"
+  | "peixes"
+  | "outros";
+export type NicheFeatureKey =
+  | "accessible"
+  | "nonSlip"
+  | "ramps"
+  | "nightLight"
+  | "insulinSupport"
+  | "catification"
+  | "highWalls"
+  | "quietSpace"
+  | "offPeakWalks"
+  | "terrariumPower"
+  | "humidityControl"
+  | "liveFood"
+  | "vetStudent";
 
 export interface Host {
   name: string;
@@ -90,6 +123,23 @@ export interface PetListing {
   acceptsPuppies?: boolean;
   acceptsSeniors?: boolean;
   offersMedication?: boolean;
+  /** Selos de Especialidade: Toca Sênior, Território Exótico, Santuário 1x1 e Selo Vet. */
+  specialties?: SpecialtyId[];
+  exoticSpecies?: ExoticSpeciesId[];
+  accessible?: boolean;
+  nonSlip?: boolean;
+  ramps?: boolean;
+  nightLight?: boolean;
+  insulinSupport?: boolean;
+  catification?: boolean;
+  highWalls?: boolean;
+  quietSpace?: boolean;
+  offPeakWalks?: boolean;
+  terrariumPower?: boolean;
+  humidityControl?: boolean;
+  liveFood?: boolean;
+  vetStudent?: boolean;
+  exclusiveOnly?: boolean;
 }
 
 export interface DateBlock {
@@ -162,6 +212,9 @@ export const CATEGORIES: {
   { key: "filhotes", label: "Aceita filhotes", icon: LuBaby },
   { key: "idosos", label: "Aceita idosos", icon: LuClock },
   { key: "medicacao", label: "Aplica medicação", icon: LuHeartPulse },
+  { key: "senior", label: "Toca Sênior", icon: LuHeartPulse },
+  { key: "exoticos", label: "Exóticos", icon: LuBird },
+  { key: "exclusivo", label: "Santuário 1x1", icon: LuShieldCheck },
 ];
 
 export const DESTINATIONS: { city: string; uf: string }[] = [
@@ -177,7 +230,92 @@ export const DESTINATIONS: { city: string; uf: string }[] = [
 export const SPECIES_LABEL: Record<SpeciesId, string> = {
   caes: "cães",
   gatos: "gatos",
+  exoticos: "exóticos",
 };
+
+export const SPECIALTY_META: Record<
+  SpecialtyId,
+  { label: string; short: string; description: string; icon: IconType; tone: string }
+> = {
+  senior: {
+    label: "Toca Sênior",
+    short: "Sênior & Especiais",
+    description:
+      "Casa adaptada e cuidador preparado para pets idosos, insulina e medicação em horário rígido.",
+    icon: LuHeartPulse,
+    tone: "bg-coral-soft text-coral-dark",
+  },
+  exoticos: {
+    label: "Território Exótico",
+    short: "Exóticos",
+    description:
+      "Aves, roedores e répteis com ambiente, temperatura e alimentação adequados.",
+    icon: LuBird,
+    tone: "bg-sage text-moss",
+  },
+  exclusivo: {
+    label: "Santuário 1x1",
+    short: "Zero outros pets",
+    description:
+      "Exclusividade garantida: nenhum outro animal na casa durante a estadia.",
+    icon: LuShieldCheck,
+    tone: "bg-sun/35 text-ink",
+  },
+  vet: {
+    label: "Selo Vet",
+    short: "Estudante/técnico vet",
+    description:
+      "Estudante ou técnico de veterinária para cuidados especiais e pós-cirúrgicos.",
+    icon: LuGraduationCap,
+    tone: "bg-moss text-cream",
+  },
+};
+
+export const EXOTIC_SPECIES_META: Record<
+  ExoticSpeciesId,
+  { label: string; icon: IconType }
+> = {
+  aves: { label: "Aves", icon: LuBird },
+  roedores: { label: "Roedores", icon: LuPawPrint },
+  repteis: { label: "Répteis", icon: LuThermometer },
+  peixes: { label: "Peixes", icon: LuPawPrint },
+  outros: { label: "Outros", icon: LuPawPrint },
+};
+
+export const NICHE_FEATURES: {
+  key: NicheFeatureKey;
+  label: string;
+  icon: IconType;
+  specialty: SpecialtyId;
+}[] = [
+  { key: "accessible", label: "Casa térrea, sem escadas", icon: LuAccessibility, specialty: "senior" },
+  { key: "nonSlip", label: "Piso antiderrapante", icon: LuPawPrint, specialty: "senior" },
+  { key: "ramps", label: "Rampas de acesso", icon: LuSofa, specialty: "senior" },
+  { key: "nightLight", label: "Luz noturna baixa", icon: LuMoon, specialty: "senior" },
+  { key: "insulinSupport", label: "Insulina e medicação em horário rígido", icon: LuStethoscope, specialty: "senior" },
+  { key: "catification", label: "Ambiente telado e catificado", icon: LuCat, specialty: "exoticos" },
+  { key: "terrariumPower", label: "Tomada junto ao terrário", icon: LuZap, specialty: "exoticos" },
+  { key: "humidityControl", label: "Controle de temperatura e umidade", icon: LuThermometer, specialty: "exoticos" },
+  { key: "liveFood", label: "Aceita alimento vivo", icon: LuBug, specialty: "exoticos" },
+  { key: "highWalls", label: "Muro alto, sem contato visual", icon: LuShieldCheck, specialty: "exclusivo" },
+  { key: "quietSpace", label: "Ambiente silencioso", icon: LuVolumeX, specialty: "exclusivo" },
+  { key: "offPeakWalks", label: "Passeios em horários alternativos", icon: LuFootprints, specialty: "exclusivo" },
+  { key: "vetStudent", label: "Estudante ou técnico de veterinária", icon: LuGraduationCap, specialty: "vet" },
+];
+
+export function listingSpecialties(listing: PetListing): SpecialtyId[] {
+  const set = new Set<SpecialtyId>(listing.specialties ?? []);
+
+  if (listing.exclusiveOnly) {
+    set.add("exclusivo");
+  }
+
+  if (listing.species.includes("exoticos")) {
+    set.add("exoticos");
+  }
+
+  return Array.from(set);
+}
 
 export const SIZE_LABEL: Record<PetSizeId, string> = {
   pequeno: "pequeno",
@@ -208,6 +346,12 @@ export function matchesCategory(listing: PetListing, category: CategoryKey) {
       return Boolean(listing.acceptsSeniors);
     case "medicacao":
       return Boolean(listing.offersMedication);
+    case "senior":
+      return listingSpecialties(listing).includes("senior");
+    case "exoticos":
+      return listingSpecialties(listing).includes("exoticos");
+    case "exclusivo":
+      return listingSpecialties(listing).includes("exclusivo");
   }
 }
 
@@ -320,6 +464,11 @@ export const PET_LISTINGS: PetListing[] = [
     acceptsPuppies: true,
     acceptsSeniors: true,
     offersMedication: true,
+    specialties: ["senior", "vet"],
+    nonSlip: true,
+    ramps: true,
+    nightLight: true,
+    insulinSupport: true,
     rating: 4.97,
     reviewCount: 86,
     images: [
@@ -395,6 +544,9 @@ export const PET_LISTINGS: PetListing[] = [
       "Gateiro há 6 anos, especialista em gatos tímidos, idosos e com rotina de remédio.",
     acceptsSeniors: true,
     offersMedication: true,
+    specialties: ["senior"],
+    catification: true,
+    quietSpace: true,
     rating: 4.98,
     reviewCount: 64,
     images: [
@@ -472,6 +624,7 @@ export const PET_LISTINGS: PetListing[] = [
     acceptsPuppies: true,
     acceptsSeniors: true,
     offersMedication: true,
+    highWalls: true,
     rating: 4.99,
     reviewCount: 54,
     images: [
@@ -623,6 +776,7 @@ export const PET_LISTINGS: PetListing[] = [
       "Surfista e tutor de dois cães há 6 anos, acostumado com cães de todos os portes e muito energia.",
     acceptsPuppies: true,
     acceptsSeniors: true,
+    highWalls: true,
     rating: 4.95,
     reviewCount: 112,
     images: [
@@ -698,6 +852,9 @@ export const PET_LISTINGS: PetListing[] = [
       "Tutora de gatos idosos há 5 anos, paciente com gatos medrosos e rotinas de remédio.",
     acceptsSeniors: true,
     offersMedication: true,
+    specialties: ["senior"],
+    catification: true,
+    quietSpace: true,
     rating: 4.96,
     reviewCount: 47,
     images: [
@@ -773,6 +930,8 @@ export const PET_LISTINGS: PetListing[] = [
     experience:
       "Professor e tutor há 4 anos. Recebe cães de todos os portes e gatos acostumados com cães.",
     acceptsPuppies: true,
+    highWalls: true,
+    offPeakWalks: true,
     rating: 4.96,
     reviewCount: 68,
     images: [
@@ -924,6 +1083,7 @@ export const PET_LISTINGS: PetListing[] = [
       "Educador canino há 8 anos, acostumado com cães reativos e de todos os portes.",
     acceptsPuppies: true,
     acceptsSeniors: true,
+    offPeakWalks: true,
     rating: 4.99,
     reviewCount: 203,
     images: [
@@ -1001,6 +1161,8 @@ export const PET_LISTINGS: PetListing[] = [
     acceptsPuppies: true,
     acceptsSeniors: true,
     offersMedication: true,
+    specialties: ["senior"],
+    insulinSupport: true,
     rating: 4.98,
     reviewCount: 74,
     images: [
@@ -1168,6 +1330,11 @@ export const PET_LISTINGS: PetListing[] = [
     acceptsPuppies: true,
     acceptsSeniors: true,
     offersMedication: true,
+    specialties: ["senior"],
+    accessible: true,
+    nonSlip: true,
+    nightLight: true,
+    insulinSupport: true,
     amenities: [
       "Dorme na casa do tutor",
       "Mantém a rotina do pet",
@@ -1364,6 +1531,265 @@ export const PET_LISTINGS: PetListing[] = [
       },
     ],
   },
+  {
+    id: "toca-senior-pinheiros",
+    title: "Toca Sênior: enfermaria domiciliar em Pinheiros",
+    description:
+      "Uma casa térrea, sem escadas, pensada para pets idosos e com necessidades especiais. Piso antiderrapante, tapetes emborrachados, rampas de acesso ao sofá e à cama e luz noturna baixa para quem acorda desorientado à noite. Helena é médica veterinária e aplica insulina e medicação em horário rígido, com registro de cada dose e foto enviada ao tutor. Recebe no máximo dois pets por vez, em ambientes separados.",
+    city: "São Paulo",
+    state: "SP",
+    neighborhood: "Pinheiros",
+    service: "hospedagem",
+    services: ["hospedagem", "visita"],
+    price: 259,
+    priceUnit: "noite",
+    serviceRates: { hospedagem: 259, visita: 99 },
+    typicalDay:
+      "Manhã: medicação no horário combinado, café da manhã e caminhada curta no quintal plano. Tarde: fisioterapia leve, soneca em colchão ortopédico e hidratação. Noite: jantar, última dose do dia e luz baixa acesa no corredor.",
+    experience:
+      "Médica veterinária há 12 anos, com foco em geriatria e cuidados paliativos de cães e gatos.",
+    acceptsSeniors: true,
+    offersMedication: true,
+    specialties: ["senior", "vet"],
+    accessible: true,
+    nonSlip: true,
+    ramps: true,
+    nightLight: true,
+    insulinSupport: true,
+    vetStudent: true,
+    rating: 4.99,
+    reviewCount: 41,
+    images: [
+      "/images/pet/l10.jpg",
+      "/images/pet/int3.jpg",
+      "/images/pet/dog1.jpg",
+      "/images/pet/cat1.jpg",
+      "/images/pet/int5.jpg",
+    ],
+    capacity: 2,
+    species: ["caes", "gatos"],
+    petSizes: ["pequeno", "medio", "grande"],
+    onlyCats: false,
+    yard: true,
+    amenities: [
+      "Casa térrea, sem escadas",
+      "Piso antiderrapante e tapetes emborrachados",
+      "Rampas de acesso ao sofá e à cama",
+      "Luz noturna baixa",
+      "Insulina e medicação com registro de horário",
+      "Colchão ortopédico e cama extra",
+      "Atualizações diárias com foto",
+    ],
+    host: {
+      name: "Helena Prado",
+      avatar: "/images/avatars/juliana.jpg",
+      since: 2018,
+      superhost: true,
+      backgroundCheck: "avancado",
+      repeatClientsPct: 81,
+      responseRate: 99,
+      bio: "Médica veterinária e tutora de dois gatos idosos. Minha casa é plana, silenciosa e adaptada para quem precisa de calma e horário.",
+      responseTime: "Responde em até 1 hora",
+    },
+    reviews: [
+      {
+        id: "senior-1",
+        author: "Cristina Almeida",
+        pet: "Bidu, dachshund de 14 anos",
+        rating: 5,
+        date: "Novembro de 2026",
+        text: "O Bidu é cego e diabético. A Helena aplicou a insulina nos horários exatos e mandou foto de cada dose. Foi a primeira viagem que fiz em três anos sem pânico.",
+      },
+      {
+        id: "senior-2",
+        author: "Roberto Nunes",
+        pet: "Amora, gata de 16 anos",
+        rating: 5,
+        date: "Outubro de 2026",
+        text: "A Amora tem Alzheimer felino e fica perdida à noite. A luz baixa e o ambiente sem escadas fizeram toda a diferença. Cuidado de verdade.",
+      },
+      {
+        id: "senior-3",
+        author: "Patrícia Gomes",
+        pet: "Tobias, cão de 12 anos com mobilidade reduzida",
+        rating: 5,
+        date: "Setembro de 2026",
+        text: "As rampas e o piso antiderrapante deixaram o Tobias muito mais seguro. Recebi relatório todos os dias.",
+      },
+    ],
+  },
+  {
+    id: "territorio-exotico-moema",
+    title: "Território Exótico: aves, roedores e répteis em Moema",
+    description:
+      "Um apartamento silencioso e adaptado para pets não convencionais. Léo mantém ambientes separados por espécie, com tomada junto ao terrário, controle de temperatura e umidade e aceite para alimento vivo. Aves ficam em viveiro amplo longe da cozinha; roedores e répteis têm caixas individuais com trava. Antes da reserva, você envia a ficha do seu pet e combinamos a configuração exata do ambiente.",
+    city: "São Paulo",
+    state: "SP",
+    neighborhood: "Moema",
+    service: "hospedagem",
+    services: ["hospedagem", "visita"],
+    price: 139,
+    priceUnit: "noite",
+    serviceRates: { hospedagem: 139, visita: 89 },
+    typicalDay:
+      "Manhã: conferência de temperatura e umidade, troca de água e alimentação da espécie. Tarde: enriquecimento ambiental e limpeza do terrário ou viveiro. Noite: checagem final de luzes e aquecedores, com foto enviada ao tutor.",
+    experience:
+      "Biólogo e criador legalizado de aves e répteis há 8 anos, com experiência em calopsitas, geckos, jabutis e roedores.",
+    acceptsSeniors: true,
+    offersMedication: true,
+    specialties: ["exoticos"],
+    exoticSpecies: ["aves", "roedores", "repteis"],
+    terrariumPower: true,
+    humidityControl: true,
+    liveFood: true,
+    quietSpace: true,
+    rating: 4.98,
+    reviewCount: 27,
+    images: [
+      "/images/pet/l8.jpg",
+      "/images/pet/int4.jpg",
+      "/images/pet/int2.jpg",
+      "/images/pet/cat2.jpg",
+      "/images/pet/int1.jpg",
+    ],
+    capacity: 4,
+    species: ["exoticos"],
+    petSizes: ["pequeno"],
+    onlyCats: false,
+    yard: false,
+    amenities: [
+      "Ambientes separados por espécie",
+      "Tomada 110v/220v junto ao terrário",
+      "Controle de temperatura e umidade",
+      "Aceita alimento vivo (insetos e tenébrios)",
+      "Viveiro amplo para aves",
+      "Check-in de ambiente com foto no primeiro dia",
+      "Atualizações diárias com foto",
+    ],
+    host: {
+      name: "Léo Martins",
+      avatar: "/images/avatars/pedro.jpg",
+      since: 2020,
+      superhost: true,
+      backgroundCheck: "avancado",
+      repeatClientsPct: 69,
+      responseRate: 97,
+      bio: "Biólogo e tutor de calopsitas e geckos. Meu apartamento é silencioso e cada hóspede fica em ambiente próprio.",
+      responseTime: "Responde em até 2 horas",
+    },
+    reviews: [
+      {
+        id: "exoticos-1",
+        author: "Lucas Ferreira",
+        pet: "Nino, calopsita de 3 anos",
+        rating: 5,
+        date: "Novembro de 2026",
+        text: "O Nino ficou no viveiro longe da cozinha e recebeu atenção todos os dias. O Léo entende de ave de verdade.",
+      },
+      {
+        id: "exoticos-2",
+        author: "Marina Rocha",
+        pet: "Gecko leopardo de 2 anos",
+        rating: 5,
+        date: "Outubro de 2026",
+        text: "Terrário com temperatura e umidade conferidas todo dia, além de fotos. Voltei tranquila.",
+      },
+      {
+        id: "exoticos-3",
+        author: "André Costa",
+        pet: "Duas chinchilas",
+        rating: 5,
+        date: "Setembro de 2026",
+        text: "Difícil achar alguém que aceite roedores e saiba lidar com o calor. O Léo foi impecável.",
+      },
+    ],
+  },
+  {
+    id: "santuario-1x1-curitiba",
+    title: "Santuário 1x1: casa só para o seu pet em Curitiba",
+    description:
+      "Aqui só entra um pet por vez. Tânia trava a agenda quando você reserva: nenhum outro animal, nem visitas, nem cães de vizinhos no quintal. A casa tem muro alto sem contato visual com a rua, ambiente silencioso e passeios em horários alternativos (6h ou 22h), quando as ruas estão vazias. Ideal para cães reativos, medrosos ou que precisam de rotina previsível.",
+    city: "Curitiba",
+    state: "PR",
+    neighborhood: "Água Verde",
+    service: "hospedagem",
+    services: ["hospedagem", "creche"],
+    price: 219,
+    priceUnit: "noite",
+    serviceRates: { hospedagem: 219, creche: 149 },
+    typicalDay:
+      "Manhã cedo: passeio em rua vazia no ritmo do cão, café da manhã e descanso. Tarde: brincadeira calma no quintal fechado e soneca em ambiente silencioso. Noite: jantar, passeio curto às 22h e dormitório individual.",
+    experience:
+      "Educadora comportamental há 6 anos, especializada em cães reativos, medrosos e de manejo delicado.",
+    acceptsPuppies: true,
+    acceptsSeniors: true,
+    offersMedication: true,
+    specialties: ["exclusivo", "senior"],
+    exclusiveOnly: true,
+    highWalls: true,
+    quietSpace: true,
+    offPeakWalks: true,
+    rating: 4.97,
+    reviewCount: 33,
+    images: [
+      "/images/pet/l7.jpg",
+      "/images/pet/house3.jpg",
+      "/images/pet/int1.jpg",
+      "/images/pet/dog3.jpg",
+      "/images/pet/int4.jpg",
+    ],
+    capacity: 1,
+    species: ["caes", "gatos"],
+    petSizes: ["pequeno", "medio", "grande"],
+    onlyCats: false,
+    yard: true,
+    amenities: [
+      "Exclusividade 1x1 garantida em contrato",
+      "Nenhum outro animal na casa durante a estadia",
+      "Muro alto, sem contato visual com a rua",
+      "Ambiente silencioso",
+      "Passeios em horários alternativos (6h ou 22h)",
+      "Rotina previsível e combinada antes",
+      "Atualizações diárias com foto",
+    ],
+    host: {
+      name: "Tânia Ribeiro",
+      avatar: "/images/avatars/renata.jpg",
+      since: 2021,
+      superhost: true,
+      backgroundCheck: "avancado",
+      repeatClientsPct: 77,
+      responseRate: 98,
+      bio: "Educadora comportamental e tutora de uma vira-lata reativa. Minha casa é o refúgio de quem não pode dividir espaço.",
+      responseTime: "Responde em até 1 hora",
+    },
+    reviews: [
+      {
+        id: "exclusivo-1",
+        author: "Juliana Pires",
+        pet: "Maya, vira-lata reativa de 5 anos",
+        rating: 5,
+        date: "Novembro de 2026",
+        text: "A Maya não pode ver outro cachorro. A Tânia garantiu que ela seria a única e cumpriu. Voltou calma e segura.",
+      },
+      {
+        id: "exclusivo-2",
+        author: "Felipe Gama",
+        pet: "Rocco, pitbull de 4 anos",
+        rating: 5,
+        date: "Outubro de 2026",
+        text: "Finalmente um lugar que não colocou o Rocco em baia nem no meio de matilha. Passeios em horário alternativo fizeram toda a diferença.",
+      },
+      {
+        id: "exclusivo-3",
+        author: "Sofia Rezende",
+        pet: "Nina, gata medrosa de 7 anos",
+        rating: 5,
+        date: "Setembro de 2026",
+        text: "A Nina é medrosa e ficou sozinha com a Tânia, sem cães por perto. Foi a melhor experiência que já tive.",
+      },
+    ],
+  },
 ];
 
 export const SERVICE_PAGES: Record<
@@ -1538,29 +1964,15 @@ export function sortListings(
 }
 
 
-/** Ids that exist at build time and get their own pre-rendered page. */
+/** Ids that exist in the seed data. */
 export const STATIC_LISTING_IDS = new Set(PET_LISTINGS.map((item) => item.id));
 
-/**
- * Link to a listing detail. Known listings have a pre-rendered static page;
- * a place published in the browser ("Seja anfitrião") only exists in
- * localStorage, so it uses the generic client route with the id in the query.
- */
+/** Link to a listing detail. Every listing lives in the database. */
 export function listingHref(id: string): string {
-  return STATIC_LISTING_IDS.has(id)
-    ? `/listings/${id}`
-    : `/listings/local?id=${encodeURIComponent(id)}`;
+  return `/listings/${encodeURIComponent(id)}`;
 }
 
-/**
- * Link to a conversation. Conversations with known listings are
- * pre-rendered (`conv-<listingId>`); a conversation with a place published
- * in the browser only exists in localStorage, so it uses the generic
- * client route with the id in the query.
- */
+/** Link to a conversation. Every conversation lives in the database. */
 export function conversationHref(id: string): string {
-  const listingId = id.startsWith("conv-") ? id.slice("conv-".length) : "";
-  return STATIC_LISTING_IDS.has(listingId)
-    ? `/mensagens/${id}`
-    : `/mensagens/local?id=${encodeURIComponent(id)}`;
+  return `/mensagens/${encodeURIComponent(id)}`;
 }

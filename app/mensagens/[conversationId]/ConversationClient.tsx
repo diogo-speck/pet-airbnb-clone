@@ -288,7 +288,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
 
       <p className="mt-4 flex items-center justify-center gap-1.5 text-xs font-bold text-muted">
         <LuCheckCheck size={14} className="text-moss" aria-hidden="true" />
-        As respostas do anfitrião são simuladas nesta demonstração.
+        As conversas ficam salvas na sua conta.
       </p>
     </div>
   );

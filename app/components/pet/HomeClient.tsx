@@ -17,7 +17,6 @@ import {
   LuSearch,
   LuShieldCheck,
   LuSparkles,
-  LuStar,
   LuX,
 } from "react-icons/lu";
 
@@ -29,6 +28,7 @@ import {
   SERVICE_IDS,
   SERVICE_META,
   SERVICE_PAGES,
+  SPECIALTY_META,
   TESTIMONIALS,
   filterListings,
   sortListings,
@@ -60,6 +60,9 @@ const CATEGORY_HEADING: Record<CategoryKey, string> = {
   filhotes: "Anfitriões que aceitam filhotes",
   idosos: "Anfitriões que cuidam de idosos",
   medicacao: "Anfitriões que aplicam medicação",
+  senior: "Tocas Sênior para pets especiais",
+  exoticos: "Territórios para pets exóticos",
+  exclusivo: "Santuários 1x1, só para o seu pet",
 };
 
 const FAQ_ITEMS = [
@@ -71,7 +74,17 @@ const FAQ_ITEMS = [
   {
     question: "Como funcionam as reservas?",
     answer:
-      "Escolha o serviço e as datas na página do anfitrião, veja o valor com a taxa de serviço e confirme. Nesta demonstração o pagamento é simulado e a reserva fica salva no seu navegador.",
+      "Escolha o serviço e as datas na página do anfitrião, veja o valor com a taxa de serviço e confirme. Nesta demonstração o pagamento é simulado e a reserva fica salva na sua conta.",
+  },
+  {
+    question: "O que são os Selos de Especialidade?",
+    answer:
+      "São selos que mostram o que o anfitrião sabe cuidar além do básico: Toca Sênior (pets idosos, insulina e medicação em horário rígido), Território Exótico (aves, roedores e répteis), Santuário 1x1 (nenhum outro animal na casa) e Selo Vet (estudante ou técnico de veterinária).",
+  },
+  {
+    question: "O que é o Santuário 1x1?",
+    answer:
+      "É a modalidade em que o anfitrião recebe só o seu pet naquelas datas. A agenda fica travada para outros animais e o termo de exclusividade aparece na reserva. Ideal para pets reativos, medrosos ou que não dividem espaço.",
   },
   {
     question: "O que é um Meet & Greet?",
@@ -332,7 +345,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
                 className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-coral px-6 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(201,71,47,0.28)] transition hover:bg-coral-dark sm:rounded-full"
               >
                 <LuSearch size={17} strokeWidth={2.6} aria-hidden="true" />
-                Buscar cuidado
+                Farejar anfitriões
               </button>
             </form>
 
@@ -342,7 +355,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
                 onClick={scrollToResults}
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-ink/15 bg-white/70 px-6 py-3 text-sm font-extrabold text-ink transition hover:border-ink/35 hover:bg-white"
               >
-                Explorar todos os lugares
+                Explorar todas as tocas
                 <LuArrowRight size={16} aria-hidden="true" />
               </button>
               <button
@@ -379,7 +392,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
                 <div className="flex items-center gap-1.5">
                   <span className="flex items-center gap-0.5 text-[#d69417]">
                     {Array.from({ length: 5 }).map((_, index) => (
-                      <LuStar
+                      <LuPawPrint
                         key={index}
                         size={14}
                         fill="currentColor"
@@ -567,6 +580,86 @@ const HomeClient: React.FC<HomeFilterProps> = ({
         </div>
       </section>
 
+      {/* NICHE MODULES */}
+      <section className="border-y border-line bg-sage/40 px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+        <div className="mx-auto w-full max-w-[1160px]">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-coral-dark">
+                Feito para quem o mercado esqueceu
+              </p>
+              <h2 className="mt-2 max-w-[680px] font-display text-[36px] font-semibold leading-[1.02] tracking-[-0.025em] text-ink sm:text-[44px]">
+                Três jeitos de cuidar
+                <br />
+                <em className="font-light text-coral">que quase ninguém oferece.</em>
+              </h2>
+            </div>
+            <p className="max-w-sm text-sm leading-relaxed text-muted lg:text-right">
+              Selos de Especialidade mostram, antes da reserva, quem entende de
+              pet idoso, de bicho exótico e de quem precisa ficar sozinho.
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {(
+              [
+                {
+                  id: "senior" as const,
+                  title: "Toca Sênior",
+                  text: "Casa térrea, piso antiderrapante, rampas, luz noturna e insulina com registro de horário. Para pets idosos, cegos, surdos ou com mobilidade reduzida.",
+                  cta: "Encontrar Toca Sênior",
+                },
+                {
+                  id: "exoticos" as const,
+                  title: "Território Exótico",
+                  text: "Aves, roedores e répteis com ambiente separado, tomada junto ao terrário, controle de temperatura e umidade e aceite para alimento vivo.",
+                  cta: "Explorar Território Exótico",
+                },
+                {
+                  id: "exclusivo" as const,
+                  title: "Santuário 1x1",
+                  text: "Zero outros pets: a agenda trava só para o seu. Muro alto, ambiente silencioso e passeios em horários alternativos para cães reativos e medrosos.",
+                  cta: "Ver Santuários 1x1",
+                },
+              ]
+            ).map((item) => {
+              const meta = SPECIALTY_META[item.id];
+              const Icon = meta.icon;
+
+              return (
+                <article
+                  key={item.id}
+                  className="flex flex-col rounded-3xl border border-line bg-white p-6 shadow-[0_8px_28px_rgba(34,48,42,0.05)]"
+                >
+                  <span className={`grid h-11 w-11 place-items-center rounded-2xl ${meta.tone}`}>
+                    <Icon size={20} aria-hidden="true" />
+                  </span>
+                  <h3 className="mt-5 font-display text-[25px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
+                    {item.text}
+                  </p>
+                  <Link
+                    href={`/?cat=${item.id}#resultados`}
+                    className="mt-5 inline-flex items-center gap-1.5 text-sm font-extrabold text-coral-dark underline-offset-4 hover:underline"
+                  >
+                    {item.cta}
+                    <LuArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+
+          <p className="mt-6 inline-flex items-start gap-2 rounded-2xl bg-white/80 px-4 py-3 text-xs font-bold leading-relaxed text-moss-dark">
+            <LuSparkles size={15} className="mt-0.5 shrink-0 text-coral" aria-hidden="true" />
+            Pulo do gato: use os filtros Toca Sênior, Exóticos e Santuário 1x1
+            na busca para ver só os anfitriões com o selo certo.
+          </p>
+        </div>
+      </section>
+
       {/* RESULTS */}
       <section
         id="resultados"
@@ -668,11 +761,12 @@ const HomeClient: React.FC<HomeFilterProps> = ({
                 <LuPawPrint size={28} aria-hidden="true" />
               </span>
               <h3 className="mt-5 font-display text-3xl font-semibold tracking-[-0.02em] text-ink">
-                Nenhum lugar com esses filtros
+                Farejamos tudo por aqui
               </h3>
               <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-                Tente outras datas, outra cidade ou remova um filtro. Às vezes o
-                pet só precisa de um quintal diferente.
+                Não achamos nenhuma toca livre com esses filtros. Tente outras
+                datas, outra cidade ou remova um filtro. Às vezes o pet só
+                precisa de um quintal diferente.
               </p>
               <button
                 type="button"
@@ -742,7 +836,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
             {[
               "Anfitriões conferidos um a um",
               "Valores claros, sem surpresa",
-              "Reserva salva no seu navegador",
+              "Reserva salva na sua conta",
             ].map((item) => (
               <span key={item} className="inline-flex items-center gap-2">
                 <span className="grid h-5 w-5 place-items-center rounded-full bg-sage text-moss">
@@ -938,7 +1032,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
               >
                 <div className="flex items-center gap-0.5 text-[#d69417]">
                   {Array.from({ length: 5 }).map((_, index) => (
-                    <LuStar
+                    <LuPawPrint
                       key={index}
                       size={15}
                       fill="currentColor"

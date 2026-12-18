@@ -26,8 +26,8 @@ export default function BackToTop() {
   return (
     <button
       type="button"
-      aria-label="Voltar ao topo"
-      title="Voltar ao topo"
+      aria-label="Pulo do gato: voltar ao topo"
+      title="Pulo do gato: voltar ao topo"
       onClick={() =>
         window.scrollTo({
           top: 0,
@@ -37,9 +37,10 @@ export default function BackToTop() {
             : "smooth",
         })
       }
-      className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-40 grid h-11 w-11 place-items-center rounded-full bg-ink text-cream shadow-[0_10px_28px_rgba(34,48,42,0.28)] transition hover:bg-moss-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral sm:right-8"
+      className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-40 inline-flex h-11 items-center gap-2 rounded-full bg-ink px-3.5 text-cream shadow-[0_10px_28px_rgba(34,48,42,0.28)] transition hover:bg-moss-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral sm:right-8"
     >
-      <LuArrowUp size={19} strokeWidth={2.4} aria-hidden="true" />
+      <LuArrowUp size={18} strokeWidth={2.4} aria-hidden="true" />
+      <span className="hidden text-xs font-extrabold sm:inline">Pulo do gato</span>
     </button>
   );
 }

@@ -63,7 +63,7 @@ const FavoritesClient = () => {
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
             Enquanto você explora, toque no coração dos lugares que combinam com
-            o seu pet. Eles ficam guardados neste navegador.
+            o seu pet. Eles ficam guardados na sua conta.
           </p>
           <Link
             href="/#resultados"

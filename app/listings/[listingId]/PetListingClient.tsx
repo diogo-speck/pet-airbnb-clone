@@ -25,7 +25,6 @@ import {
   LuPawPrint,
   LuShare2,
   LuShieldCheck,
-  LuStar,
   LuTrees,
   LuUsers,
   LuX,
@@ -37,13 +36,17 @@ import { useDemo } from "@/app/components/pet/DemoProvider";
 import HeartButton from "@/app/components/pet/HeartButton";
 import MeetGreetModal from "@/app/components/pet/MeetGreetModal";
 import {
+  EXOTIC_SPECIES_META,
+  NICHE_FEATURES,
   SERVICE_META,
   SIZE_LABEL,
+  SPECIALTY_META,
   hostBackgroundCheck,
   hostRepeatClients,
   hostResponseRate,
   hostStarSitter,
   conversationHref,
+  listingSpecialties,
   servicePrice,
   type PetListing,
   type Review,
@@ -358,7 +361,7 @@ const ReviewCard = ({
     <div className="flex items-center justify-between gap-3">
       <span className="flex items-center gap-0.5 text-[#d69417]">
         {Array.from({ length: review.rating }).map((_, star) => (
-          <LuStar
+          <LuPawPrint
             key={star}
             size={13}
             fill="currentColor"
@@ -398,6 +401,13 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
   const yard = listing.yard;
   const speciesCount = speciesLower(listing);
   const starSitter = hostStarSitter(host);
+  const specialties = listingSpecialties(listing);
+  const nicheFeatures = NICHE_FEATURES.filter((feature) =>
+    Boolean(listing[feature.key]),
+  );
+  const exoticLabels = (listing.exoticSpecies ?? []).map(
+    (species) => EXOTIC_SPECIES_META[species]?.label ?? species,
+  );
   const backgroundCheck = hostBackgroundCheck(host);
   const responseRate = hostResponseRate(host);
   const repeatClients = hostRepeatClients(host, listing.reviewCount);
@@ -538,6 +548,20 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
                 Star Sitter
               </span>
             )}
+            {specialties.map((specialty) => {
+              const meta = SPECIALTY_META[specialty];
+              const Icon = meta.icon;
+
+              return (
+                <span
+                  key={specialty}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold ${meta.tone}`}
+                >
+                  <Icon size={13} aria-hidden="true" />
+                  {meta.label}
+                </span>
+              );
+            })}
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-extrabold text-ink">
               <ServiceIcon size={13} aria-hidden="true" />
               {meta.label}
@@ -563,7 +587,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
             {reviewCount > 0 ? (
               <>
                 <span className="inline-flex items-center gap-1 font-extrabold text-ink">
-                  <LuStar
+                  <LuPawPrint
                     size={14}
                     fill="currentColor"
                     strokeWidth={0}
@@ -680,6 +704,71 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
               <Fact key={fact.title} {...fact} />
             ))}
           </div>
+
+          {(specialties.length > 0 || nicheFeatures.length > 0) && (
+            <section className="rounded-3xl border border-line bg-white p-6">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-coral-soft text-coral-dark">
+                  <LuShieldCheck size={17} aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-display text-[24px] font-semibold tracking-[-0.02em] text-ink">
+                    Cuidado especializado
+                  </h2>
+                  <p className="text-xs text-muted">
+                    {specialties
+                      .map((specialty) => SPECIALTY_META[specialty].label)
+                      .join(" · ") || "Selos de Especialidade"}
+                  </p>
+                </div>
+              </div>
+
+              {listing.exclusiveOnly && (
+                <p className="mt-4 rounded-2xl bg-sun/25 px-4 py-3 text-sm font-bold leading-relaxed text-ink">
+                  Santuário 1x1: a agenda fica travada só para o seu pet.
+                  Nenhum outro animal entra na casa durante a estadia — o termo
+                  de exclusividade fica registrado na reserva.
+                </p>
+              )}
+
+              {exoticLabels.length > 0 && (
+                <p className="mt-4 text-sm font-bold text-ink">
+                  Espécies aceitas:{" "}
+                  <span className="font-semibold text-muted">
+                    {exoticLabels.join(", ")}
+                  </span>
+                </p>
+              )}
+
+              {nicheFeatures.length > 0 && (
+                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                  {nicheFeatures.map((feature) => {
+                    const Icon = feature.icon;
+
+                    return (
+                      <div
+                        key={feature.key}
+                        className="flex items-start gap-2.5 rounded-2xl bg-cream/70 px-3.5 py-3 text-sm font-semibold leading-snug text-ink"
+                      >
+                        <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-coral-dark shadow-sm">
+                          <Icon size={15} aria-hidden="true" />
+                        </span>
+                        {feature.label}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {listing.insulinSupport && (
+                <p className="mt-4 text-xs leading-relaxed text-muted">
+                  Protocolo de medicação: o horário e a dose combinados no
+                  checkout ficam registrados na reserva. Em caso de atraso, o
+                  tutor recebe um alerta.
+                </p>
+              )}
+            </section>
+          )}
 
           {listing.experience && (
             <section>
@@ -845,7 +934,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
               </h2>
               {reviewCount > 0 && (
                 <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-2 text-xs font-extrabold text-ink">
-                  <LuStar
+                  <LuPawPrint
                     size={14}
                     fill="currentColor"
                     strokeWidth={0}
@@ -867,7 +956,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
               <>
                 <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-moss">
                   <LuShieldCheck size={13} aria-hidden="true" />
-                  Avaliações verificadas de tutores na demonstração
+                  Avaliações de tutores que reservaram pelo Colo
                 </p>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   {reviews.map((review, index) => (

@@ -16,6 +16,11 @@ const PetFooter = () => {
     key: id,
     label: SERVICE_META[id].label,
   }));
+  const niches = [
+    { key: "senior", label: "Toca Sênior" },
+    { key: "exoticos", label: "Território Exótico" },
+    { key: "exclusivo", label: "Santuário 1x1" },
+  ];
 
   return (
     <footer className="mt-24 bg-ink text-cream">
@@ -40,6 +45,16 @@ const PetFooter = () => {
               {explore.map((item) => (
                 <li key={item.key}>
                   <Link href={`/servicos/${item.key}`} className={linkClass}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+              {niches.map((item) => (
+                <li key={item.key}>
+                  <Link
+                    href={`/?cat=${item.key}#resultados`}
+                    className={linkClass}
+                  >
                     {item.label}
                   </Link>
                 </li>
@@ -72,22 +87,22 @@ const PetFooter = () => {
             <ul className="mt-4 space-y-2.5">
               <li>
                 <Link href="/reservas" className={linkClass}>
-                  Minhas reservas
+                  Agenda da Matilha
                 </Link>
               </li>
               <li>
                 <Link href="/favoritos" className={linkClass}>
-                  Meus favoritos
+                  Cantinhos favoritos
                 </Link>
               </li>
               <li>
                 <Link href="/pets" className={linkClass}>
-                  Meus pets
+                  Carteirinha dos pets
                 </Link>
               </li>
               <li>
                 <Link href="/mensagens" className={linkClass}>
-                  Mensagens
+                  Latidos & Miau
                 </Link>
               </li>
               <li>

@@ -1,12 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Space/demo build: a fully static export. The demo data lives in the
-  // browser (localStorage), so no server, database or login is required.
-  output: "export",
-  trailingSlash: true,
+  // Versão funcional: rotas de servidor + banco de dados (Prisma).
+  allowedDevOrigins: process.env.PREVIEW_HOST ? [process.env.PREVIEW_HOST] : [],
+  serverExternalPackages: ["bcrypt"],
   images: {
-    // The static export has no image-optimization server.
     unoptimized: true,
     remotePatterns: [
       { protocol: "https", hostname: "avatars.githubusercontent.com" },

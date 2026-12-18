@@ -1,14 +1,15 @@
-// Schema do HospedaPet — versão funcional com banco de dados.
-// SQLite por padrão (arquivo local, gratuito). Para produção, troque o
-// provider para "postgresql" e use a URL de um banco gratuito (Neon, Supabase).
+// Schema do HospedaPet — PostgreSQL (Supabase).
+// DATABASE_URL: conexão via pooler do Supabase (runtime, porta 6543).
+// DIRECT_URL: conexão direta (migrations, porta 5432). Veja .env.example.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {

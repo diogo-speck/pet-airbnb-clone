@@ -1,5 +1,16 @@
 import type { PetSizeId, ServiceId, SpeciesId } from "@/app/components/pet/data";
 
+export type TripMood = "calmo" | "agitado" | "apatico";
+
+export interface TripCheckin {
+  id: string;
+  date: string;
+  water: boolean;
+  food: boolean;
+  mood: TripMood;
+  note?: string;
+}
+
 export interface StoredTrip {
   id: string;
   listingId: string;
@@ -14,6 +25,11 @@ export interface StoredTrip {
   payment?: "pix" | "cartao";
   petIds?: string[];
   careNotes?: string;
+  backupListingId?: string;
+  failoverAt?: string;
+  shareToken?: string;
+  reportNotes?: string;
+  checkins?: TripCheckin[];
 }
 
 export interface StoredPet {

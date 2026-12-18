@@ -131,9 +131,14 @@ model Reservation {
   pets       Int      @default(1)
   nights     Int      @default(1)
   payment    String?
-  petIds     String?
-  careNotes  String?
-  createdAt  DateTime @default(now())
+  petIds          String?
+  careNotes       String?
+  backupListingId String?
+  failoverAt      DateTime?
+  shareToken      String?  @unique
+  reportNotes     String?
+  checkins        String?
+  createdAt       DateTime @default(now())
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)

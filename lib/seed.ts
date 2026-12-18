@@ -142,6 +142,19 @@ async function seed() {
     }
   }
 
+  // Backfill share tokens for reservations created before the tracking link.
+  const missingTokens = await prisma.reservation.findMany({
+    where: { shareToken: null },
+    select: { id: true },
+  });
+
+  for (const row of missingTokens) {
+    await prisma.reservation.update({
+      where: { id: row.id },
+      data: { shareToken: crypto.randomUUID().replace(/-/g, "").slice(0, 12) },
+    });
+  }
+
   // Demo tutor account: demo@colo.app / colo1234
   const demo = await prisma.user.findUnique({
     where: { email: "demo@colo.app" },
@@ -200,6 +213,7 @@ async function seed() {
       nights: 3,
       service: "hospedagem",
       payment: "pix",
+      shareToken: crypto.randomUUID().replace(/-/g, "").slice(0, 12),
     },
   });
 

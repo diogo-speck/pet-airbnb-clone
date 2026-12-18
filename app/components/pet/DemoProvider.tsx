@@ -18,6 +18,7 @@ import type {
   StoredPet,
   StoredReview,
   StoredTrip,
+  TripMood,
 } from "@/lib/pet-types";
 import type { DateBlock, PetListing } from "./data";
 import { datesOverlap } from "./format";
@@ -30,6 +31,7 @@ export type {
   StoredPet,
   StoredReview,
   StoredTrip,
+  TripMood,
 } from "@/lib/pet-types";
 
 interface DemoState {
@@ -72,6 +74,12 @@ interface DemoContextValue {
   toggleFavorite: (listingId: string) => boolean;
   addTrip: (trip: Omit<StoredTrip, "id" | "createdAt">) => StoredTrip;
   cancelTrip: (tripId: string) => void;
+  failoverTrip: (tripId: string) => Promise<void>;
+  saveTripReport: (tripId: string, reportNotes: string) => Promise<void>;
+  addTripCheckin: (
+    tripId: string,
+    input: { water: boolean; food: boolean; mood: TripMood; note?: string },
+  ) => Promise<void>;
   addListing: (listing: PetListing) => void;
   findListing: (listingId: string) => PetListing | undefined;
   addPet: (pet: Omit<StoredPet, "id">) => StoredPet;
@@ -265,6 +273,73 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
           void refresh();
         },
       );
+    },
+    [refresh],
+  );
+
+  const failoverTrip = useCallback(
+    async (tripId: string) => {
+      try {
+        const data = await api<{ trip: StoredTrip }>(`/api/trips/${tripId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ action: "failover" }),
+        });
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.map((trip) =>
+            trip.id === tripId ? data.trip : trip,
+          ),
+        }));
+        await refresh();
+      } catch (error) {
+        toast.error((error as Error).message);
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
+  const saveTripReport = useCallback(
+    async (tripId: string, reportNotes: string) => {
+      try {
+        const data = await api<{ trip: StoredTrip }>(`/api/trips/${tripId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ action: "report", reportNotes }),
+        });
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.map((trip) =>
+            trip.id === tripId ? data.trip : trip,
+          ),
+        }));
+      } catch (error) {
+        toast.error((error as Error).message);
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
+  const addTripCheckin = useCallback(
+    async (
+      tripId: string,
+      input: { water: boolean; food: boolean; mood: TripMood; note?: string },
+    ) => {
+      try {
+        const data = await api<{ trip: StoredTrip }>(`/api/trips/${tripId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ action: "checkin", ...input }),
+        });
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.map((trip) =>
+            trip.id === tripId ? data.trip : trip,
+          ),
+        }));
+      } catch (error) {
+        toast.error((error as Error).message);
+        await refresh();
+      }
     },
     [refresh],
   );
@@ -678,6 +753,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       toggleFavorite,
       addTrip,
       cancelTrip,
+      failoverTrip,
+      saveTripReport,
+      addTripCheckin,
       addListing,
       findListing,
       addPet,
@@ -708,6 +786,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       toggleFavorite,
       addTrip,
       cancelTrip,
+      failoverTrip,
+      saveTripReport,
+      addTripCheckin,
       addListing,
       findListing,
       addPet,

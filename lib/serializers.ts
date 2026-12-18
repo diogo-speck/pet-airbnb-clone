@@ -25,6 +25,7 @@ import type {
   StoredPet,
   StoredReview,
   StoredTrip,
+  TripCheckin,
 } from "./pet-types";
 
 type ListingRow = Listing & { user: User; reviews: Review[] };
@@ -134,6 +135,11 @@ export function toTrip(row: Reservation): StoredTrip {
     payment: row.payment === "cartao" ? "cartao" : row.payment === "pix" ? "pix" : undefined,
     petIds: parseJson<string[] | undefined>(row.petIds, undefined),
     careNotes: row.careNotes ?? undefined,
+    backupListingId: row.backupListingId ?? undefined,
+    failoverAt: row.failoverAt ? row.failoverAt.toISOString() : undefined,
+    shareToken: row.shareToken ?? undefined,
+    reportNotes: row.reportNotes ?? undefined,
+    checkins: parseJson<TripCheckin[] | undefined>(row.checkins, undefined),
   };
 }
 

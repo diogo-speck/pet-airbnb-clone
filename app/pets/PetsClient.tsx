@@ -59,7 +59,7 @@ const labelClass =
 
 const PetsClient = () => {
   useScrollToTop();
-  const { pets, addPet, updatePet, removePet, ready } = useDemo();
+  const { pets, trips, addPet, updatePet, removePet, ready } = useDemo();
   const [form, setForm] = useState<PetForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -396,6 +396,31 @@ const PetsClient = () => {
                   {pet.notes ??
                     "Sem observações de rotina. Você pode editar o perfil para contar mais sobre os cuidados."}
                 </p>
+
+                {(() => {
+                  const reports = trips
+                    .filter(
+                      (trip) =>
+                        trip.reportNotes &&
+                        (trip.petIds ?? []).includes(pet.id),
+                    )
+                    .map((trip) => trip.reportNotes as string);
+
+                  if (reports.length === 0) {
+                    return null;
+                  }
+
+                  return (
+                    <div className="mt-3 rounded-2xl bg-sage/50 px-3.5 py-3">
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-moss-dark">
+                        Manual vivo
+                      </p>
+                      <p className="mt-1 text-xs font-semibold leading-relaxed text-moss-dark">
+                        {reports.join(" ")}
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {confirmDelete === pet.id ? (
                   <div className="mt-5 flex items-center justify-end gap-2 border-t border-line pt-4">

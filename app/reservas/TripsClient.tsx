@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 
 import { useDemo } from "@/app/components/pet/DemoProvider";
 import ReviewModal from "@/app/components/pet/ReviewModal";
+import TripExtras from "./TripExtras";
 import {
   SERVICE_META,
   conversationHref,
@@ -38,6 +39,9 @@ const TripsClient = () => {
   const {
     trips,
     cancelTrip,
+    failoverTrip,
+    saveTripReport,
+    addTripCheckin,
     findListing,
     ready,
     meetGreets,
@@ -308,6 +312,19 @@ const TripsClient = () => {
                         </p>
                       )}
                     </div>
+
+                    <TripExtras
+                      trip={trip}
+                      backupListing={
+                        trip.backupListingId
+                          ? findListing(trip.backupListingId)
+                          : undefined
+                      }
+                      onFailover={() => failoverTrip(trip.id)}
+                      onSaveReport={(notes) => saveTripReport(trip.id, notes)}
+                      onCheckin={(input) => addTripCheckin(trip.id, input)}
+                      onOpenChat={() => openChat(listing.id)}
+                    />
 
                     <div className="mt-auto pt-5">
                       <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">

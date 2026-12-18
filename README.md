@@ -31,6 +31,10 @@ Ela já vem com a pet Luna, dois favoritos, uma reserva em Florianópolis e uma 
 - **Cuidado especializado**: selos de especialidade no cartão e no perfil do anfitrião, com detalhes de acessibilidade, catificação, terrário, exclusividade 1x1 e protocolo de medicação.
 - **Protocolo de medicação**: ao reservar com anfitrião que aplica remédio ou insulina, o tutor registra horário, dose e observações; o protocolo aparece na Agenda da Matilha.
 - **Publicar com selos**: no formulário de anfitrião, escolha os Selos de Especialidade, as espécies exóticas aceitas e os recursos do espaço (piso antiderrapante, rampas, luz noturna, tomada no terrário, muro alto etc.).
+- **Plano B (anfitrião reserva)**: toda reserva nova recebe um anfitrião standby compatível na mesma cidade. Na Agenda da Matilha, o tutor pode acionar o Plano B; a estadia é transferida e a diferença da diária fica por conta da Garantia Colo.
+- **Viagem compartilhada**: cada reserva gera um link somente-leitura em `/acompanhar/[token]` para a família ver anfitrião, datas, pets, protocolo de medicação, registros do dia e relatório, sem criar conta.
+- **Registro do dia e alerta de anomalia**: o tutor registra água, comida, humor e observação. Se dois registros seguidos saírem do padrão (pouca água, comida parcial ou pet apático), aparece um alerta com atalho para falar com o anfitrião.
+- **Relatório de check-out e manual vivo**: o relatório da estadia fica salvo na reserva e aparece no card do pet em `/pets` como manual vivo, para facilitar a próxima hospedagem.
 - **Ver detalhes** de cada lugar: galeria com lightbox, anfitrião com selos, experiência, "um dia típico", serviços e preços, comodidades, mapa ilustrado, avaliações e calendário com datas ocupadas bloqueadas.
 - **Reservar** escolhendo o serviço, datas, pet do perfil, quantidade de pets e forma de pagamento simulada (Pix ou cartão). O total mostra o preço por unidade e a taxa de serviço de 10%.
 - **Agendar Meet & Greet** gratuito direto no perfil do anfitrião; os encontros aparecem em `/reservas`.
@@ -102,7 +106,8 @@ Para uma demonstração ou MVP, **Vercel Hobby + Neon** é o caminho mais rápid
 | `/` | Página inicial com busca rápida, serviços, resultados, como funciona, segurança, depoimentos e FAQ |
 | `/listings/[listingId]` | Detalhes do lugar, galeria, serviços e preços, avaliações, Meet & Greet, mensagem e reserva |
 | `/servicos/[service]` | Página de cada serviço (`hospedagem`, `creche`, `passeio`, `visita`, `casa`, `treino`) |
-| `/reservas` | Reservas, Meet & Greets agendados, cancelamento e avaliação |
+| `/reservas` | Agenda da Matilha: reservas, Plano B, link para a família, registro do dia, relatório de check-out, Meet & Greets, cancelamento e avaliação |
+| `/acompanhar/[token]` | Página pública somente-leitura para a família acompanhar a estadia |
 | `/favoritos` | Lugares salvos |
 | `/pets` | Perfis dos pets do tutor (criar, editar e remover) |
 | `/mensagens` e `/mensagens/[conversationId]` | Caixa de entrada e conversa com o anfitrião |
@@ -118,7 +123,8 @@ app/
 ├── components/pet/        # UI da demo (data, DemoProvider, busca, anfitrião, cartões, modais, AuthModal, rodapé)
 ├── listings/[listingId]/  # Página de detalhes
 ├── servicos/[service]/    # Páginas de serviço
-├── reservas/              # Minhas reservas, Meet & Greets e avaliações
+├── reservas/              # Agenda da Matilha, Plano B, diário, relatório, Meet & Greets e avaliações
+├── acompanhar/[token]/    # Link público somente-leitura da estadia
 ├── favoritos/             # Favoritos
 ├── pets/                  # Perfis dos pets
 ├── mensagens/             # Caixa de entrada e conversa

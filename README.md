@@ -2,7 +2,7 @@
 
 Marketplace de cuidado pet inspirado no Rover e na AllePets: encontre anfitriões para **hospedagem**, **creche**, **passeio**, **visita em casa**, **cuidado na casa do tutor** e **treinamento**, converse por mensagem, agende um **Meet & Greet** gratuito, cadastre seus pets, avalie o cuidado e reserve. Também tem três módulos de nicho: **Toca Sênior** (pets idosos e especiais), **Território Exótico** (aves, roedores e répteis) e **Santuário 1x1** (zero outros pets).
 
-A versão funcional usa **Next.js + Prisma + SQLite**: os dados ficam em um banco de verdade no servidor, com cadastro/login por e-mail e senha. Visitantes recebem uma conta convidada automática e podem explorar, reservar e publicar; ao criar conta, os dados do convidado passam para a conta.
+A versão funcional usa **Next.js + Prisma + PostgreSQL (Supabase)**: os dados ficam em um banco de verdade no servidor, com cadastro/login por e-mail e senha. Visitantes recebem uma conta convidada automática e podem explorar, reservar e publicar; ao criar conta, os dados do convidado passam para a conta.
 
 ## Como rodar
 
@@ -10,11 +10,13 @@ Requisitos: Node.js 20.9+ e pnpm 11 (o projeto usa `pnpm-lock.yaml`).
 
 ```bash
 pnpm install
-pnpm db:push
+cp .env.example .env   # preencha DATABASE_URL e DIRECT_URL (Supabase)
+pnpm db:migrate
+pnpm db:seed
 pnpm dev
 ```
 
-Abra `http://localhost:3000`. O banco é criado em `prisma/dev.db` e recebe os 17 espaços de exemplo, avaliações e uma conta de demonstração na primeira requisição.
+Abra `http://localhost:3000`. O seed popula os 17 espaços de exemplo, avaliações e uma conta de demonstração (e é idempotente: pode rodar de novo sem duplicar). O servidor também semeia na primeira requisição se o banco estiver vazio.
 
 ### Conta de demonstração
 
@@ -63,32 +65,33 @@ A interface usa termos como **Farejar anfitriões**, **Cantinhos favoritos**, **
 
 ## Banco de dados
 
-O schema fica em `prisma/schema.prisma` (SQLite). Comandos úteis:
+PostgreSQL no **Supabase** (plano gratuito), acessado via Prisma. O schema fica em `prisma/schema.prisma` e as migrations versionadas em `prisma/migrations/`.
+
+Duas variáveis no `.env` (modelo em `.env.example`, nunca versione o `.env`):
+
+- `DATABASE_URL` — conexão via **pooler** do Supabase (porta 6543, `?pgbouncer=true`), usada pelo app.
+- `DIRECT_URL` — conexão **direta** (porta 5432), usada só pelas migrations.
 
 | Comando | O que faz |
 | :--- | :--- |
-| `pnpm db:push` | Cria/atualiza as tabelas no banco local |
+| `pnpm db:migrate` | Aplica as migrations (`prisma migrate deploy`) |
+| `pnpm db:migrate:dev` | Cria/aplica migration nova em desenvolvimento |
+| `pnpm db:seed` | Popula os dados de demonstração (idempotente) |
 | `pnpm db:studio` | Abre o Prisma Studio para ver os dados |
 | `pnpm prisma generate` | Regenera o cliente Prisma |
 
-Para produção, use um Postgres gratuito (Neon, Prisma Postgres ou Supabase):
-
-1. Crie o banco e copie a string de conexão.
-2. Em `prisma/schema.prisma`, troque `provider = "sqlite"` por `provider = "postgresql"`.
-3. Defina `DATABASE_URL` com a string do banco e rode `pnpm prisma db push`.
-
-O SQLite local é ótimo para desenvolvimento e demonstração, mas em hospedagens serverless (como a Vercel) o arquivo não persiste — por isso o Postgres gratuito é o caminho recomendado para publicar.
+Sem Supabase, qualquer PostgreSQL serve (ex.: Docker local) — basta apontar as duas variáveis para ele, como mostra o `.env.example`.
 
 ## Hospedagem
 
-### Opção recomendada: Vercel + Neon (ou Prisma Postgres)
+### Opção recomendada: Vercel + Supabase
 
 - **Vercel Hobby** é grátis, mas o plano é pessoal e não comercial; para uso comercial, o plano Pro é pago. A Vercel não oferece mais Postgres próprio: o banco vem do Marketplace.
 - **Neon** (grátis): 1 GB de armazenamento, 100 CU-hours por projeto, sem cartão, com scale-to-zero. Bom para começar.
 - **Prisma Postgres** (grátis): 2 GB, 200 mil operações por mês, sem cartão, e integra bem com o Prisma que o projeto já usa.
 - **Supabase** (grátis): 500 MB, mas o projeto pausa depois de 1 semana sem uso.
 
-Passos: crie o banco no Neon ou Prisma Postgres, troque o provider para `postgresql`, defina `DATABASE_URL` nas variáveis de ambiente da Vercel, rode `pnpm prisma db push` apontando para o banco de produção e publique o repositório na Vercel.
+Passos: crie o projeto no Supabase, defina `DATABASE_URL` (pooler) e `DIRECT_URL` (direta) nas variáveis de ambiente da Vercel, rode `pnpm db:migrate` e `pnpm db:seed` apontando para o banco e publique o repositório na Vercel.
 
 ### Alternativas
 
@@ -97,7 +100,7 @@ Passos: crie o banco no Neon ou Prisma Postgres, troque o provider para `postgre
 - **Railway / Fly.io**: bons para quem quer container sempre ligado; têm crédito gratuito limitado e custo baixo depois.
 - **VPS próprio (Hetzner, DigitalOcean, Contabo)**: mais controle e custo previsível, mas exige configurar servidor, HTTPS e backup.
 
-Para uma demonstração ou MVP, **Vercel Hobby + Neon** é o caminho mais rápido e gratuito; para uso comercial na Vercel, considere o plano Pro ou uma das alternativas acima.
+Para uma demonstração ou MVP, **Vercel Hobby + Supabase** é o caminho mais rápido e gratuito; para uso comercial na Vercel, considere o plano Pro ou uma das alternativas acima.
 
 ## Rotas principais
 

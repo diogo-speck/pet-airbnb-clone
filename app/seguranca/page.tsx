@@ -13,9 +13,9 @@ import {
 } from "react-icons/lu";
 
 export const metadata = {
-  title: "Segurança e garantia | Colo",
+  title: "Segurança e garantia | HospedaPet",
   description:
-    "Verificação de antecedentes, Garantia Colo, suporte 24/7, avaliações verificadas e boas práticas para uma reserva tranquila.",
+    "Verificação de antecedentes, Garantia HospedaPet, suporte 24/7, avaliações verificadas e boas práticas para uma reserva tranquila.",
 };
 
 const PILLARS = [
@@ -27,8 +27,8 @@ const PILLARS = [
   },
   {
     icon: LuShieldCheck,
-    title: "Garantia Colo",
-    text: "Toda reserva pelo Colo inclui a Garantia Colo, com reembolso de até R$ 25.000 para gastos veterinários elegíveis durante a estadia.",
+    title: "Garantia HospedaPet",
+    text: "Toda reserva pelo HospedaPet inclui a Garantia HospedaPet, com reembolso de até R$ 25.000 para gastos veterinários elegíveis durante a estadia.",
     tone: "bg-sage text-moss",
   },
   {
@@ -40,7 +40,7 @@ const PILLARS = [
   {
     icon: LuStar,
     title: "Avaliações de tutores",
-    text: "As avaliações vêm de quem reservou pelo Colo. Use notas, comentários e o percentual de clientes recorrentes para escolher.",
+    text: "As avaliações vêm de quem reservou pelo HospedaPet. Use notas, comentários e o percentual de clientes recorrentes para escolher.",
     tone: "bg-sun/35 text-ink",
   },
 ];
@@ -49,7 +49,7 @@ const TIPS = [
   "Agende um Meet & Greet gratuito antes de reservar com um anfitrião novo.",
   "Leia as avaliações verificadas e observe o percentual de clientes recorrentes.",
   "Conte a rotina do pet por mensagem: comida, remédios, medos e manias.",
-  "Combine tudo pelo Colo. Nunca envie dinheiro por fora da plataforma.",
+  "Combine tudo pelo HospedaPet. Nunca envie dinheiro por fora da plataforma.",
   "Confira se o anfitrião aceita o porte, a espécie e os cuidados especiais do seu pet.",
   "Em caso de dúvida ou problema, use o botão de denunciar na conversa ou fale com o suporte.",
 ];
@@ -65,7 +65,7 @@ const SafetyPage = () => {
         <div className="relative max-w-2xl">
           <span className="inline-flex items-center gap-2 rounded-full bg-cream/10 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-sun">
             <LuShieldCheck size={14} aria-hidden="true" />
-            Segurança no Colo
+            Segurança no HospedaPet
           </span>
           <h1 className="mt-5 font-display text-[40px] font-semibold leading-[1.02] tracking-[-0.025em] sm:text-[52px]">
             Cuidado com
@@ -73,7 +73,7 @@ const SafetyPage = () => {
             <em className="font-light text-sun">tranquilidade.</em>
           </h1>
           <p className="mt-5 text-base leading-relaxed text-cream/80">
-            Deixar o pet com alguém exige confiança. Por isso o Colo reúne
+            Deixar o pet com alguém exige confiança. Por isso o HospedaPet reúne
             verificação de antecedentes, garantia, suporte e canais de
             denúncia em um só lugar.
           </p>
@@ -208,7 +208,7 @@ const SafetyPage = () => {
       </section>
 
       <p className="mt-8 text-center text-xs leading-relaxed text-muted">
-        O Colo é um projeto demonstrativo. Garantia, verificações e suporte são
+        O HospedaPet é um projeto demonstrativo. Garantia, verificações e suporte são
         simulados para mostrar a experiência completa de um marketplace de
         cuidado pet.
       </p>

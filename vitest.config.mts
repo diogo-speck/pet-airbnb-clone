@@ -26,7 +26,7 @@ export default defineConfig({
       reporter: ["text", "text-summary", "html", "lcov", "json-summary"],
       reportsDirectory: "./coverage",
       include: ["app/**/*.{ts,tsx}", "pages/**/*.{ts,tsx}", "proxy.ts"],
-      // The Colo demo (pet UI, trips and favorites) is exercised end to end in
+      // The HospedaPet demo (pet UI, trips and favorites) is exercised end to end in
       // the browser; the 100% gate stays on the original server/API layers.
       exclude: [
         "app/**/*.css",

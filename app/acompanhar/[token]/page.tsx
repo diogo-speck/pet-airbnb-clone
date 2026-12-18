@@ -221,13 +221,13 @@ export default async function TrackPage({
         <div className="mt-8 border-t border-line pt-5 text-xs text-muted">
           <p>
             Este link é somente-leitura e foi gerado pelo tutor na Agenda da
-            Matilha. Para reservar ou falar com o anfitrião, acesse o Colo.
+            Matilha. Para reservar ou falar com o anfitrião, acesse o HospedaPet.
           </p>
           <Link
             href="/"
             className="mt-3 inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white px-4 py-2.5 text-xs font-extrabold text-ink transition hover:border-ink/35"
           >
-            Conhecer o Colo
+            Conhecer o HospedaPet
           </Link>
         </div>
       </div>

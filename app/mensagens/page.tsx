@@ -1,7 +1,7 @@
 import MessagesClient from "./MessagesClient";
 
 export const metadata = {
-  title: "Mensagens | Colo",
+  title: "Mensagens | HospedaPet",
   description:
     "Converse com anfitriões antes, durante e depois da reserva do seu pet.",
 };

@@ -1,4 +1,4 @@
-# Colo — cuidado pet com cara de casa
+# HospedaPet — cuidado pet com cara de casa
 
 Marketplace de cuidado pet inspirado no Rover e na AllePets: encontre anfitriões para **hospedagem**, **creche**, **passeio**, **visita em casa**, **cuidado na casa do tutor** e **treinamento**, converse por mensagem, agende um **Meet & Greet** gratuito, cadastre seus pets, avalie o cuidado e reserve. Também tem três módulos de nicho: **Toca Sênior** (pets idosos e especiais), **Território Exótico** (aves, roedores e répteis) e **Santuário 1x1** (zero outros pets).
 
@@ -18,8 +18,8 @@ Abra `http://localhost:3000`. O banco é criado em `prisma/dev.db` e recebe os 1
 
 ### Conta de demonstração
 
-- E-mail: `demo@colo.app`
-- Senha: `colo1234`
+- E-mail: `demo@hospedapet.app`
+- Senha: `hospedapet1234`
 
 Ela já vem com a pet Luna, dois favoritos, uma reserva em Florianópolis e uma conversa com a Marina.
 
@@ -31,7 +31,7 @@ Ela já vem com a pet Luna, dois favoritos, uma reserva em Florianópolis e uma 
 - **Cuidado especializado**: selos de especialidade no cartão e no perfil do anfitrião, com detalhes de acessibilidade, catificação, terrário, exclusividade 1x1 e protocolo de medicação.
 - **Protocolo de medicação**: ao reservar com anfitrião que aplica remédio ou insulina, o tutor registra horário, dose e observações; o protocolo aparece na Agenda da Matilha.
 - **Publicar com selos**: no formulário de anfitrião, escolha os Selos de Especialidade, as espécies exóticas aceitas e os recursos do espaço (piso antiderrapante, rampas, luz noturna, tomada no terrário, muro alto etc.).
-- **Plano B (anfitrião reserva)**: toda reserva nova recebe um anfitrião standby compatível na mesma cidade. Na Agenda da Matilha, o tutor pode acionar o Plano B; a estadia é transferida e a diferença da diária fica por conta da Garantia Colo.
+- **Plano B (anfitrião reserva)**: toda reserva nova recebe um anfitrião standby compatível na mesma cidade. Na Agenda da Matilha, o tutor pode acionar o Plano B; a estadia é transferida e a diferença da diária fica por conta da Garantia HospedaPet.
 - **Viagem compartilhada**: cada reserva gera um link somente-leitura em `/acompanhar/[token]` para a família ver anfitrião, datas, pets, protocolo de medicação, registros do dia e relatório, sem criar conta.
 - **Registro do dia e alerta de anomalia**: o tutor registra água, comida, humor e observação. Se dois registros seguidos saírem do padrão (pouca água, comida parcial ou pet apático), aparece um alerta com atalho para falar com o anfitrião.
 - **Relatório de check-out e manual vivo**: o relatório da estadia fica salvo na reserva e aparece no card do pet em `/pets` como manual vivo, para facilitar a próxima hospedagem.
@@ -112,7 +112,7 @@ Para uma demonstração ou MVP, **Vercel Hobby + Neon** é o caminho mais rápid
 | `/pets` | Perfis dos pets do tutor (criar, editar e remover) |
 | `/mensagens` e `/mensagens/[conversationId]` | Caixa de entrada e conversa com o anfitrião |
 | `/ajuda` | Central de ajuda com perguntas frequentes |
-| `/seguranca` | Segurança, verificação, Garantia Colo e boas práticas |
+| `/seguranca` | Segurança, verificação, Garantia HospedaPet e boas práticas |
 | `/seja-anfitriao` | Como ser anfitrião, calculadora de ganhos e publicação de espaço |
 
 ## Estrutura principal

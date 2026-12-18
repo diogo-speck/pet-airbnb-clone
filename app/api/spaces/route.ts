@@ -107,7 +107,7 @@ export async function POST(request: Request) {
       where: { id: user.id },
       data: {
         since: user.since ?? new Date().getFullYear(),
-        bio: user.bio ?? "Anfitrião no Colo.",
+        bio: user.bio ?? "Anfitrião no HospedaPet.",
       },
     });
   }

@@ -89,13 +89,13 @@ describe("RootLayout", () => {
     expect(body.props.className).toContain("font-sans");
   });
 
-  it("exports the Colo metadata", async () => {
+  it("exports the HospedaPet metadata", async () => {
     const { metadata } = await import("@/app/layout");
 
     expect(metadata).toEqual({
-      title: "Colo | Hospedagem pet com cara de casa",
+      title: "HospedaPet | Hospedagem pet com cara de casa",
       description:
-        "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Reserve em poucos toques no Colo.",
+        "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Reserve em poucos toques no HospedaPet.",
     });
   });
 });

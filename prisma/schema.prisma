@@ -1,4 +1,4 @@
-// Schema do Colo — versão funcional com banco de dados.
+// Schema do HospedaPet — versão funcional com banco de dados.
 // SQLite por padrão (arquivo local, gratuito). Para produção, troque o
 // provider para "postgresql" e use a URL de um banco gratuito (Neon, Supabase).
 

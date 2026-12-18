@@ -574,7 +574,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
             </span>
             {listing.isNew && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-sage px-3 py-1.5 text-[11px] font-extrabold text-moss">
-                Novo no Colo
+                Novo no HospedaPet
               </span>
             )}
           </div>
@@ -799,7 +799,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
             <ul className="mt-4 space-y-2.5 text-sm font-semibold text-cream/90">
               <li className="flex items-start gap-2.5">
                 <LuShieldCheck size={17} className="mt-0.5 shrink-0 text-sun" aria-hidden="true" />
-                Garantia Colo: até R$ 25.000 para gastos veterinários elegíveis.
+                Garantia HospedaPet: até R$ 25.000 para gastos veterinários elegíveis.
               </li>
               <li className="flex items-start gap-2.5">
                 <LuHeartHandshake size={17} className="mt-0.5 shrink-0 text-sun" aria-hidden="true" />
@@ -956,7 +956,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
               <>
                 <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-moss">
                   <LuShieldCheck size={13} aria-hidden="true" />
-                  Avaliações de tutores que reservaram pelo Colo
+                  Avaliações de tutores que reservaram pelo HospedaPet
                 </p>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   {reviews.map((review, index) => (

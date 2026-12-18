@@ -67,9 +67,9 @@ const CATEGORY_HEADING: Record<CategoryKey, string> = {
 
 const FAQ_ITEMS = [
   {
-    question: "O que é o Colo?",
+    question: "O que é o HospedaPet?",
     answer:
-      "O Colo é um lugar para encontrar e reservar cuidado local para cães e gatos: hospedagem, creche, passeio, visitas em casa, cuidado na casa do tutor e treinamento. Você busca por serviço, cidade e datas, conversa com o anfitrião e reserva pelo próprio site.",
+      "O HospedaPet é um lugar para encontrar e reservar cuidado local para cães e gatos: hospedagem, creche, passeio, visitas em casa, cuidado na casa do tutor e treinamento. Você busca por serviço, cidade e datas, conversa com o anfitrião e reserva pelo próprio site.",
   },
   {
     question: "Como funcionam as reservas?",
@@ -92,9 +92,9 @@ const FAQ_ITEMS = [
       "É um encontro em pessoa e sem custo entre você, seu pet e o anfitrião antes da reserva. Serve para ver se o ambiente, a rotina e o jeito de cuidar combinam com o seu pet. Você agenda direto na página do anfitrião.",
   },
   {
-    question: "Como o Colo ajuda a manter tudo seguro?",
+    question: "Como o HospedaPet ajuda a manter tudo seguro?",
     answer:
-      "Os anfitriões passam por verificação de antecedentes, cada reserva tem a Garantia Colo e suporte 24 horas, e as avaliações vêm de tutores que reservaram pelo site.",
+      "Os anfitriões passam por verificação de antecedentes, cada reserva tem a Garantia HospedaPet e suporte 24 horas, e as avaliações vêm de tutores que reservaram pelo site.",
   },
   {
     question: "Como me tornar anfitrião?",
@@ -122,7 +122,7 @@ const STEPS = [
   {
     icon: LuCamera,
     title: "Acompanhe de longe",
-    text: "Mande mensagens pelo Colo e combine atualizações diárias com fotos para viajar tranquilo.",
+    text: "Mande mensagens pelo HospedaPet e combine atualizações diárias com fotos para viajar tranquilo.",
   },
 ];
 
@@ -531,7 +531,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-coral-dark">
-                Conheça os serviços do Colo
+                Conheça os serviços do HospedaPet
               </p>
               <h2 className="mt-2 max-w-[620px] font-display text-[36px] font-semibold leading-[1.02] tracking-[-0.025em] text-ink sm:text-[44px]">
                 O cuidado certo,
@@ -799,7 +799,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
             </div>
             <p className="max-w-xl text-base leading-relaxed text-muted lg:justify-self-end">
               A gente sabe que deixar o pet é a parte mais difícil da viagem.
-              Por isso o Colo mostra quem cuida, como cuida e o que ele vai
+              Por isso o HospedaPet mostra quem cuida, como cuida e o que ele vai
               encontrar — antes de você reservar.
             </p>
           </div>
@@ -869,7 +869,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
               href="/seguranca"
               className="mt-5 inline-flex items-center gap-1.5 text-sm font-extrabold text-coral-dark underline-offset-4 transition hover:underline"
             >
-              Conheça a segurança do Colo
+              Conheça a segurança do HospedaPet
               <LuArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
@@ -883,8 +883,8 @@ const HomeClient: React.FC<HomeFilterProps> = ({
               },
               {
                 icon: LuShieldCheck,
-                title: "Garantia Colo",
-                text: "Reembolso de até R$ 25.000 para gastos veterinários elegíveis em reservas pelo Colo.",
+                title: "Garantia HospedaPet",
+                text: "Reembolso de até R$ 25.000 para gastos veterinários elegíveis em reservas pelo HospedaPet.",
               },
               {
                 icon: LuLifeBuoy,

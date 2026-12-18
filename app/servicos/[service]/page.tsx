@@ -25,14 +25,14 @@ export async function generateMetadata({
   const { service } = await params;
 
   if (!SERVICE_IDS.includes(service as ServiceId)) {
-    return { title: "Serviço | Colo" };
+    return { title: "Serviço | HospedaPet" };
   }
 
   const meta = SERVICE_META[service as ServiceId];
   const page = SERVICE_PAGES[service as ServiceId];
 
   return {
-    title: `${meta.label} | Colo`,
+    title: `${meta.label} | HospedaPet`,
     description: page.intro,
   };
 }

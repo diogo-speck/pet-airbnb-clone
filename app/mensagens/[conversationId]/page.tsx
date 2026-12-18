@@ -5,8 +5,8 @@ interface ConversationPageProps {
 }
 
 export const metadata = {
-  title: "Conversa | Colo",
-  description: "Converse com o anfitrião do seu pet pelo Colo.",
+  title: "Conversa | HospedaPet",
+  description: "Converse com o anfitrião do seu pet pelo HospedaPet.",
 };
 
 const ConversationPage = async ({ params }: ConversationPageProps) => {

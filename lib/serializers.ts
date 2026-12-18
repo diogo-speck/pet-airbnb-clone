@@ -49,7 +49,7 @@ export function toListing(row: ListingRow): PetListing {
     avatar: row.user.image ?? "/images/avatars/voce.jpg",
     since: row.user.since ?? new Date(row.user.createdAt).getFullYear(),
     superhost: row.user.superhost,
-    bio: row.user.bio ?? "Anfitrião no Colo.",
+    bio: row.user.bio ?? "Anfitrião no HospedaPet.",
     responseTime: row.user.responseTime ?? "Responde em até 1 hora",
     backgroundCheck:
       row.user.backgroundCheck === "avancado"

@@ -229,7 +229,7 @@ const PetNavbar = () => {
                   </p>
                   <p className="truncate text-xs text-muted">
                     {loggedIn
-                      ? (user?.email ?? "Conta Colo")
+                      ? (user?.email ?? "Conta HospedaPet")
                       : "Entre para salvar seus dados"}
                   </p>
                 </div>

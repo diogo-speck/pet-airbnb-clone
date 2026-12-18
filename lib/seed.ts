@@ -49,6 +49,43 @@ function nicheFields(listing: PetListing) {
 }
 
 async function seed() {
+  // Rename accounts created before the HospedaPet brand change.
+  const legacyDemo = await prisma.user.findUnique({
+    where: { email: "demo@colo.app" },
+  });
+  const currentDemo = await prisma.user.findUnique({
+    where: { email: "demo@hospedapet.app" },
+  });
+
+  if (legacyDemo && !currentDemo) {
+    await prisma.user.update({
+      where: { id: legacyDemo.id },
+      data: {
+        email: "demo@hospedapet.app",
+        hashedPassword: await bcrypt.hash("hospedapet1234", 10),
+      },
+    });
+  }
+
+  const legacyHosts = await prisma.user.findMany({
+    where: { email: { endsWith: "@colo.demo" } },
+    select: { id: true, email: true },
+  });
+
+  for (const host of legacyHosts) {
+    const email = host.email?.replace("@colo.demo", "@hospedapet.demo");
+
+    if (!email) {
+      continue;
+    }
+
+    const taken = await prisma.user.findUnique({ where: { email } });
+
+    if (!taken) {
+      await prisma.user.update({ where: { id: host.id }, data: { email } });
+    }
+  }
+
   const hostIds = new Map<string, string>();
 
   for (const listing of PET_LISTINGS) {
@@ -56,7 +93,7 @@ async function seed() {
       continue;
     }
 
-    const email = `${slug(listing.host.name)}@colo.demo`;
+    const email = `${slug(listing.host.name)}@hospedapet.demo`;
     const profile = {
       name: listing.host.name,
       image: listing.host.avatar,
@@ -155,9 +192,9 @@ async function seed() {
     });
   }
 
-  // Demo tutor account: demo@colo.app / colo1234
+  // Demo tutor account: demo@hospedapet.app / hospedapet1234
   const demo = await prisma.user.findUnique({
-    where: { email: "demo@colo.app" },
+    where: { email: "demo@hospedapet.app" },
   });
 
   if (demo) {
@@ -167,9 +204,9 @@ async function seed() {
   const demoUser = await prisma.user.create({
     data: {
       name: "Você",
-      email: "demo@colo.app",
+      email: "demo@hospedapet.app",
       phone: "(11) 99999-0000",
-      hashedPassword: await bcrypt.hash("colo1234", 10),
+      hashedPassword: await bcrypt.hash("hospedapet1234", 10),
       image: "/images/avatars/voce.jpg",
     },
   });

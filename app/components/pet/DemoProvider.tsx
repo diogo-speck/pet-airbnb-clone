@@ -1,6 +1,5 @@
 "use client";
 
-import { addDays } from "date-fns";
 import {
   createContext,
   useCallback,
@@ -9,85 +8,49 @@ import {
   useMemo,
   useState,
 } from "react";
+import toast from "react-hot-toast";
 
-import {
-  PET_LISTINGS,
-  getStaticBlocks,
-  stayTotal,
-  type DateBlock,
-  type PetListing,
-  type PetSizeId,
-  type ServiceId,
-  type SpeciesId,
-} from "./data";
+import type {
+  ChatMessage,
+  SessionUser,
+  StoredConversation,
+  StoredMeetGreet,
+  StoredPet,
+  StoredReview,
+  StoredTrip,
+  TripMood,
+} from "@/lib/pet-types";
+import type { DateBlock, PetListing } from "./data";
 import { datesOverlap } from "./format";
 
-export interface StoredTrip {
-  id: string;
-  listingId: string;
-  startDate: string;
-  endDate: string;
-  totalPrice: number;
-  pets: number;
-  nights: number;
-  createdAt: string;
-  demo?: boolean;
-  service?: ServiceId;
-  payment?: "pix" | "cartao";
-  petIds?: string[];
-}
-
-export interface StoredPet {
-  id: string;
-  name: string;
-  species: SpeciesId;
-  size: PetSizeId;
-  age: string;
-  breed?: string;
-  notes?: string;
-}
-
-export interface ChatMessage {
-  id: string;
-  from: "tutor" | "host";
-  text: string;
-  at: string;
-}
-
-export interface StoredConversation {
-  id: string;
-  listingId: string;
-  hostName: string;
-  messages: ChatMessage[];
-  unread: number;
-  blocked?: boolean;
-}
-
-export interface StoredMeetGreet {
-  id: string;
-  listingId: string;
-  date: string;
-  time: string;
-  note: string;
-  status: "pendente" | "confirmado" | "cancelado";
-  createdAt: string;
-}
-
-export interface StoredReview {
-  id: string;
-  listingId: string;
-  author: string;
-  pet: string;
-  rating: number;
-  date: string;
-  text: string;
-  createdAt: string;
-}
+export type {
+  ChatMessage,
+  SessionUser,
+  StoredConversation,
+  StoredMeetGreet,
+  StoredPet,
+  StoredReview,
+  StoredTrip,
+  TripMood,
+} from "@/lib/pet-types";
 
 interface DemoState {
   favorites: string[];
   trips: StoredTrip[];
-  customListings: PetListing[];
+  listings: PetListing[];
+  blocks: DateBlock[];
+  pets: StoredPet[];
+  conversations: StoredConversation[];
+  meetGreets: StoredMeetGreet[];
+  userReviews: StoredReview[];
+}
+
+interface WireState {
+  user: SessionUser | null;
+  favorites: string[];
+  trips: StoredTrip[];
+  listings: PetListing[];
+  blocks: { listingId: string; startDate: string; endDate: string }[];
   pets: StoredPet[];
   conversations: StoredConversation[];
   meetGreets: StoredMeetGreet[];
@@ -96,6 +59,7 @@ interface DemoState {
 
 interface DemoContextValue {
   ready: boolean;
+  user: SessionUser | null;
   favorites: string[];
   trips: StoredTrip[];
   allListings: PetListing[];
@@ -104,10 +68,18 @@ interface DemoContextValue {
   conversations: StoredConversation[];
   meetGreets: StoredMeetGreet[];
   userReviews: StoredReview[];
+  refresh: () => Promise<void>;
+  logout: () => Promise<void>;
   isFavorite: (listingId: string) => boolean;
   toggleFavorite: (listingId: string) => boolean;
   addTrip: (trip: Omit<StoredTrip, "id" | "createdAt">) => StoredTrip;
   cancelTrip: (tripId: string) => void;
+  failoverTrip: (tripId: string) => Promise<void>;
+  saveTripReport: (tripId: string, reportNotes: string) => Promise<void>;
+  addTripCheckin: (
+    tripId: string,
+    input: { water: boolean; food: boolean; mood: TripMood; note?: string },
+  ) => Promise<void>;
   addListing: (listing: PetListing) => void;
   findListing: (listingId: string) => PetListing | undefined;
   addPet: (pet: Omit<StoredPet, "id">) => StoredPet;
@@ -127,12 +99,11 @@ interface DemoContextValue {
   ) => void;
 }
 
-const STORAGE_KEY = "colo-demo-v1";
-
 const EMPTY_STATE: DemoState = {
   favorites: [],
   trips: [],
-  customListings: [],
+  listings: [],
+  blocks: [],
   pets: [],
   conversations: [],
   meetGreets: [],
@@ -141,146 +112,82 @@ const EMPTY_STATE: DemoState = {
 
 const DemoContext = createContext<DemoContextValue | null>(null);
 
-const HOST_REPLIES = [
-  "Oi! Que bom falar com você. Pode me contar um pouco da rotina do seu pet?",
-  "Claro, sem problema! Eu mando fotos e recadinhos todos os dias.",
-  "Consigo sim. O ideal é marcarmos um Meet & Greet antes, sem custo, para todos ficarem à vontade.",
-  "Perfeito! Assim que você confirmar as datas, eu bloqueio a agenda e já organizo o cantinho dele.",
-];
-
-function createSeedState(): DemoState {
-  const base = new Date();
-  base.setHours(12, 0, 0, 0);
-
-  const start = addDays(base, 18);
-  const end = addDays(base, 21);
-  const nights = 3;
-  const now = new Date();
-
-  return {
-    favorites: ["refugio-gatos-pinheiros", "casa-praia-florianopolis"],
-    trips: [
-      {
-        id: "demo-floripa",
-        listingId: "casa-praia-florianopolis",
-        startDate: start.toISOString(),
-        endDate: end.toISOString(),
-        totalPrice: stayTotal(189, nights).total,
-        pets: 1,
-        nights,
-        service: "hospedagem",
-        createdAt: now.toISOString(),
-        demo: true,
-      },
-    ],
-    customListings: [],
-    pets: [
-      {
-        id: "pet-luna",
-        name: "Luna",
-        species: "gatos",
-        size: "pequeno",
-        age: "4 anos",
-        breed: "SRD",
-        notes:
-          "Gata calma e curiosa. Toma remédio para a tireoide às 8h e adora um arranhador perto da janela.",
-      },
-    ],
-    conversations: [
-      {
-        id: "conv-casa-vila-madalena",
-        listingId: "casa-vila-madalena",
-        hostName: "Marina Costa",
-        unread: 1,
-        messages: [
-          {
-            id: "seed-msg-1",
-            from: "tutor",
-            text: "Oi, Marina! A Luna é bem calminha e passa o dia no sofá. Você consegue aplicar o remédio dela às 8h?",
-            at: addDays(now, -1).toISOString(),
-          },
-          {
-            id: "seed-msg-2",
-            from: "host",
-            text: "Oi! Consigo sim. Na adaptação os gatos ficam em um cantinho separado e eu mando foto do remédio todos os dias. Podemos marcar um Meet & Greet esta semana?",
-            at: now.toISOString(),
-          },
-        ],
-      },
-    ],
-    meetGreets: [],
-    userReviews: [],
-  };
+function newId(prefix: string) {
+  const random =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${prefix}-${random}`;
 }
 
-function readState(): DemoState | null {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+  const data = await response.json().catch(() => ({}));
 
-    if (!raw) {
-      return null;
-    }
-
-    const parsed = JSON.parse(raw) as Partial<DemoState>;
-
-    return {
-      favorites: Array.isArray(parsed.favorites)
-        ? parsed.favorites.filter((id): id is string => typeof id === "string")
-        : [],
-      trips: Array.isArray(parsed.trips) ? parsed.trips : [],
-      customListings: Array.isArray(parsed.customListings)
-        ? parsed.customListings
-        : [],
-      pets: Array.isArray(parsed.pets) ? parsed.pets : [],
-      conversations: Array.isArray(parsed.conversations)
-        ? parsed.conversations
-        : [],
-      meetGreets: Array.isArray(parsed.meetGreets) ? parsed.meetGreets : [],
-      userReviews: Array.isArray(parsed.userReviews) ? parsed.userReviews : [],
-    };
-  } catch {
-    return null;
+  if (!response.ok) {
+    throw new Error(
+      typeof data?.error === "string"
+        ? data.error
+        : "Não foi possível concluir a ação.",
+    );
   }
-}
 
-function writeState(state: DemoState) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Private mode or full storage: the demo keeps working in memory.
-  }
+  return data as T;
 }
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<DemoState>(EMPTY_STATE);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
 
-  useEffect(() => {
-    const stored = readState();
-    const initial = stored ?? createSeedState();
-
-    if (!stored) {
-      writeState(initial);
-    }
-
-    // Hydration guard: localStorage is only available after mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState(initial);
-    setReady(true);
-  }, []);
-
-  const commit = useCallback((updater: (previous: DemoState) => DemoState) => {
-    setState((previous) => {
-      const next = updater(previous);
-      writeState(next);
-      return next;
+  const applyWire = useCallback((wire: WireState) => {
+    setUser(wire.user);
+    setState({
+      favorites: wire.favorites,
+      trips: wire.trips,
+      listings: wire.listings,
+      blocks: wire.blocks.map((block) => ({
+        listingId: block.listingId,
+        startDate: new Date(block.startDate),
+        endDate: new Date(block.endDate),
+      })),
+      pets: wire.pets,
+      conversations: wire.conversations,
+      meetGreets: wire.meetGreets,
+      userReviews: wire.userReviews,
     });
   }, []);
 
-  const allListings = useMemo(
-    () => [...state.customListings, ...PET_LISTINGS],
-    [state.customListings],
-  );
+  const refresh = useCallback(async () => {
+    try {
+      const wire = await api<WireState>("/api/state", { cache: "no-store" });
+      applyWire(wire);
+    } catch {
+      // Keep the empty state; the UI shows empty lists.
+    } finally {
+      setReady(true);
+    }
+  }, [applyWire]);
+
+  useEffect(() => {
+    // Loads the account state from the server after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void refresh();
+  }, [refresh]);
+
+  const logout = useCallback(async () => {
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Even if the request fails, reload the state below.
+    }
+    await refresh();
+  }, [refresh]);
+
+  const allListings = state.listings;
 
   const isFavorite = useCallback(
     (listingId: string) => state.favorites.includes(listingId),
@@ -291,50 +198,177 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     (listingId: string) => {
       const willFavorite = !state.favorites.includes(listingId);
 
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         favorites: willFavorite
           ? [listingId, ...previous.favorites.filter((id) => id !== listingId)]
           : previous.favorites.filter((id) => id !== listingId),
       }));
 
+      void api<{ favorites: string[] }>("/api/favorites", {
+        method: "POST",
+        body: JSON.stringify({ listingId }),
+      })
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            favorites: data.favorites,
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        });
+
       return willFavorite;
     },
-    [commit, state.favorites],
+    [refresh, state.favorites],
   );
 
   const addTrip = useCallback(
     (input: Omit<StoredTrip, "id" | "createdAt">) => {
       const trip: StoredTrip = {
         ...input,
-        id: `colo-${Date.now()}`,
+        id: newId("trip"),
         createdAt: new Date().toISOString(),
       };
 
-      commit((previous) => ({ ...previous, trips: [...previous.trips, trip] }));
+      setState((previous) => ({
+        ...previous,
+        trips: [trip, ...previous.trips],
+      }));
+
+      void api<{ trip: StoredTrip }>("/api/trips", {
+        method: "POST",
+        body: JSON.stringify(trip),
+      })
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            trips: previous.trips.map((item) =>
+              item.id === trip.id ? data.trip : item,
+            ),
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        });
+
       return trip;
     },
-    [commit],
+    [refresh],
   );
 
   const cancelTrip = useCallback(
     (tripId: string) => {
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         trips: previous.trips.filter((trip) => trip.id !== tripId),
       }));
+
+      void api(`/api/trips/${tripId}`, { method: "DELETE" }).catch(
+        (error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        },
+      );
     },
-    [commit],
+    [refresh],
+  );
+
+  const failoverTrip = useCallback(
+    async (tripId: string) => {
+      try {
+        const data = await api<{ trip: StoredTrip }>(`/api/trips/${tripId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ action: "failover" }),
+        });
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.map((trip) =>
+            trip.id === tripId ? data.trip : trip,
+          ),
+        }));
+        await refresh();
+      } catch (error) {
+        toast.error((error as Error).message);
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
+  const saveTripReport = useCallback(
+    async (tripId: string, reportNotes: string) => {
+      try {
+        const data = await api<{ trip: StoredTrip }>(`/api/trips/${tripId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ action: "report", reportNotes }),
+        });
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.map((trip) =>
+            trip.id === tripId ? data.trip : trip,
+          ),
+        }));
+      } catch (error) {
+        toast.error((error as Error).message);
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
+  const addTripCheckin = useCallback(
+    async (
+      tripId: string,
+      input: { water: boolean; food: boolean; mood: TripMood; note?: string },
+    ) => {
+      try {
+        const data = await api<{ trip: StoredTrip }>(`/api/trips/${tripId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ action: "checkin", ...input }),
+        });
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.map((trip) =>
+            trip.id === tripId ? data.trip : trip,
+          ),
+        }));
+      } catch (error) {
+        toast.error((error as Error).message);
+        await refresh();
+      }
+    },
+    [refresh],
   );
 
   const addListing = useCallback(
     (listing: PetListing) => {
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
-        customListings: [listing, ...previous.customListings],
+        listings: [listing, ...previous.listings],
       }));
+
+      void api<{ listing: PetListing }>("/api/spaces", {
+        method: "POST",
+        body: JSON.stringify(listing),
+      })
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            listings: previous.listings.map((item) =>
+              item.id === listing.id ? data.listing : item,
+            ),
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        });
     },
-    [commit],
+    [refresh],
   );
 
   const findListing = useCallback(
@@ -344,63 +378,132 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const addPet = useCallback(
     (input: Omit<StoredPet, "id">) => {
-      const pet: StoredPet = { ...input, id: `pet-${Date.now()}` };
-      commit((previous) => ({ ...previous, pets: [...previous.pets, pet] }));
+      const pet: StoredPet = { ...input, id: newId("pet") };
+
+      setState((previous) => ({
+        ...previous,
+        pets: [...previous.pets, pet],
+      }));
+
+      void api<{ pet: StoredPet }>("/api/pets", {
+        method: "POST",
+        body: JSON.stringify(pet),
+      })
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            pets: previous.pets.map((item) =>
+              item.id === pet.id ? data.pet : item,
+            ),
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        });
+
       return pet;
     },
-    [commit],
+    [refresh],
   );
 
   const updatePet = useCallback(
     (petId: string, input: Partial<Omit<StoredPet, "id">>) => {
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         pets: previous.pets.map((pet) =>
           pet.id === petId ? { ...pet, ...input } : pet,
         ),
       }));
+
+      void api(`/api/pets/${petId}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }).catch((error: Error) => {
+        toast.error(error.message);
+        void refresh();
+      });
     },
-    [commit],
+    [refresh],
   );
 
   const removePet = useCallback(
     (petId: string) => {
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         pets: previous.pets.filter((pet) => pet.id !== petId),
       }));
+
+      void api(`/api/pets/${petId}`, { method: "DELETE" }).catch(
+        (error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        },
+      );
     },
-    [commit],
+    [refresh],
   );
 
   const ensureConversation = useCallback(
     (listingId: string) => {
-      const conversationId = `conv-${listingId}`;
+      const listing = state.listings.find((item) => item.id === listingId);
+      const isOwnListing = Boolean(
+        user && listing && listing.host.name === user.name,
+      );
+      const existing = state.conversations.find(
+        (item) =>
+          item.listingId === listingId &&
+          (isOwnListing || item.hostName === listing?.host.name),
+      );
 
-      if (!state.conversations.some((item) => item.id === conversationId)) {
-        const listing = allListings.find((item) => item.id === listingId);
-        const next: DemoState = {
-          ...state,
-          conversations: [
-            {
-              id: conversationId,
-              listingId,
-              hostName: listing?.host.name ?? "Anfitrião",
-              unread: 0,
-              messages: [],
-            },
-            ...state.conversations,
-          ],
-        };
-
-        // Persist right away so the next page already finds the conversation.
-        writeState(next);
-        setState(next);
+      if (existing) {
+        return existing.id;
       }
+
+      const conversationId = newId("conv");
+      const conversation: StoredConversation = {
+        id: conversationId,
+        listingId,
+        hostName: listing?.host.name ?? "Anfitrião",
+        messages: [],
+        unread: 0,
+      };
+
+      setState((previous) => ({
+        ...previous,
+        conversations: [conversation, ...previous.conversations],
+      }));
+
+      void api<{ conversationId: string; conversation?: StoredConversation }>(
+        "/api/conversations",
+        {
+          method: "POST",
+          body: JSON.stringify({ id: conversationId, listingId }),
+        },
+      )
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            conversations: previous.conversations.map((item) =>
+              item.id === conversationId
+                ? (data.conversation ?? { ...item, id: data.conversationId })
+                : item,
+            ),
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          setState((previous) => ({
+            ...previous,
+            conversations: previous.conversations.filter(
+              (item) => item.id !== conversationId,
+            ),
+          }));
+        });
 
       return conversationId;
     },
-    [allListings, state],
+    [state.conversations, state.listings, user],
   );
 
   const sendMessage = useCallback(
@@ -411,79 +514,80 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const now = new Date();
-      const tutorMessage: ChatMessage = {
-        id: `msg-t-${now.getTime()}`,
+      const message: ChatMessage = {
+        id: newId("msg"),
         from: "tutor",
         text: clean,
-        at: now.toISOString(),
+        at: new Date().toISOString(),
       };
 
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         conversations: previous.conversations.map((conversation) =>
           conversation.id === conversationId
             ? {
                 ...conversation,
-                messages: [...conversation.messages, tutorMessage],
+                messages: [...conversation.messages, message],
               }
             : conversation,
         ),
       }));
 
-      window.setTimeout(() => {
-        const replyAt = new Date();
-        const reply: ChatMessage = {
-          id: `msg-h-${replyAt.getTime()}`,
-          from: "host",
-          text: HOST_REPLIES[Math.floor(Math.random() * HOST_REPLIES.length)],
-          at: replyAt.toISOString(),
-        };
-
-        commit((previous) => ({
-          ...previous,
-          conversations: previous.conversations.map((conversation) =>
-            conversation.id === conversationId
-              ? {
-                  ...conversation,
-                  messages: [...conversation.messages, reply],
-                  unread: conversation.unread + 1,
-                }
-              : conversation,
-          ),
-        }));
-      }, 1400);
+      void api<{ conversation: StoredConversation }>(
+        `/api/conversations/${conversationId}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ action: "send", text: clean }),
+        },
+      )
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            conversations: previous.conversations.map((conversation) =>
+              conversation.id === conversationId
+                ? data.conversation
+                : conversation,
+            ),
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        });
     },
-    [commit],
+    [refresh],
   );
 
   const markConversationRead = useCallback(
     (conversationId: string) => {
-      commit((previous) => {
-        const target = previous.conversations.find(
-          (conversation) => conversation.id === conversationId,
-        );
+      const target = state.conversations.find(
+        (conversation) => conversation.id === conversationId,
+      );
 
-        if (!target || target.unread === 0) {
-          return previous;
-        }
+      if (!target || target.unread === 0) {
+        return;
+      }
 
-        return {
-          ...previous,
-          conversations: previous.conversations.map((conversation) =>
-            conversation.id === conversationId
-              ? { ...conversation, unread: 0 }
-              : conversation,
-          ),
-        };
-      });
+      setState((previous) => ({
+        ...previous,
+        conversations: previous.conversations.map((conversation) =>
+          conversation.id === conversationId
+            ? { ...conversation, unread: 0 }
+            : conversation,
+        ),
+      }));
+
+      void api(`/api/conversations/${conversationId}`, {
+        method: "POST",
+        body: JSON.stringify({ action: "read" }),
+      }).catch(() => undefined);
     },
-    [commit],
+    [state.conversations],
   );
 
   const toggleBlockConversation = useCallback(
     (conversationId: string) => {
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         conversations: previous.conversations.map((conversation) =>
           conversation.id === conversationId
@@ -491,39 +595,85 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
             : conversation,
         ),
       }));
+
+      void api<{ conversation: StoredConversation }>(
+        `/api/conversations/${conversationId}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ action: "block" }),
+        },
+      )
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            conversations: previous.conversations.map((conversation) =>
+              conversation.id === conversationId
+                ? data.conversation
+                : conversation,
+            ),
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        });
     },
-    [commit],
+    [refresh],
   );
 
   const scheduleMeetGreet = useCallback(
     (input: Omit<StoredMeetGreet, "id" | "createdAt" | "status">) => {
       const meetGreet: StoredMeetGreet = {
         ...input,
-        id: `mg-${Date.now()}`,
+        id: newId("mg"),
         status: "confirmado",
         createdAt: new Date().toISOString(),
       };
 
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         meetGreets: [meetGreet, ...previous.meetGreets],
       }));
 
+      void api<{ meetGreet: StoredMeetGreet }>("/api/meet-greets", {
+        method: "POST",
+        body: JSON.stringify(meetGreet),
+      })
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            meetGreets: previous.meetGreets.map((item) =>
+              item.id === meetGreet.id ? data.meetGreet : item,
+            ),
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        });
+
       return meetGreet;
     },
-    [commit],
+    [refresh],
   );
 
   const cancelMeetGreet = useCallback(
     (meetGreetId: string) => {
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         meetGreets: previous.meetGreets.filter(
           (item) => item.id !== meetGreetId,
         ),
       }));
+
+      void api(`/api/meet-greets/${meetGreetId}`, {
+        method: "DELETE",
+      }).catch((error: Error) => {
+        toast.error(error.message);
+        void refresh();
+      });
     },
-    [commit],
+    [refresh],
   );
 
   const addReview = useCallback(
@@ -534,33 +684,61 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const review: StoredReview = {
         ...input,
         listingId,
-        id: `rev-${Date.now()}`,
+        id: newId("rev"),
         createdAt: new Date().toISOString(),
       };
 
-      commit((previous) => ({
+      setState((previous) => ({
         ...previous,
         userReviews: [review, ...previous.userReviews],
       }));
+
+      void api<{
+        review: StoredReview;
+        listing: { id: string; rating: number; reviewCount: number };
+      }>("/api/reviews", {
+        method: "POST",
+        body: JSON.stringify(review),
+      })
+        .then((data) =>
+          setState((previous) => ({
+            ...previous,
+            userReviews: previous.userReviews.map((item) =>
+              item.id === review.id ? data.review : item,
+            ),
+            listings: previous.listings.map((listing) =>
+              listing.id === data.listing.id
+                ? {
+                    ...listing,
+                    rating: data.listing.rating,
+                    reviewCount: data.listing.reviewCount,
+                  }
+                : listing,
+            ),
+          })),
+        )
+        .catch((error: Error) => {
+          toast.error(error.message);
+          void refresh();
+        });
     },
-    [commit],
+    [refresh],
   );
 
   const blocks = useMemo<DateBlock[]>(() => {
-    const staticBlocks = getStaticBlocks();
-
     const tripBlocks = state.trips.map((trip) => ({
       listingId: trip.listingId,
       startDate: new Date(trip.startDate),
       endDate: new Date(trip.endDate),
     }));
 
-    return [...staticBlocks, ...tripBlocks];
-  }, [state.trips]);
+    return [...state.blocks, ...tripBlocks];
+  }, [state.blocks, state.trips]);
 
   const value = useMemo<DemoContextValue>(
     () => ({
       ready,
+      user,
       favorites: state.favorites,
       trips: state.trips,
       allListings,
@@ -569,10 +747,15 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       conversations: state.conversations,
       meetGreets: state.meetGreets,
       userReviews: state.userReviews,
+      refresh,
+      logout,
       isFavorite,
       toggleFavorite,
       addTrip,
       cancelTrip,
+      failoverTrip,
+      saveTripReport,
+      addTripCheckin,
       addListing,
       findListing,
       addPet,
@@ -588,6 +771,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       ready,
+      user,
       state.favorites,
       state.trips,
       state.pets,
@@ -596,10 +780,15 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       state.userReviews,
       allListings,
       blocks,
+      refresh,
+      logout,
       isFavorite,
       toggleFavorite,
       addTrip,
       cancelTrip,
+      failoverTrip,
+      saveTripReport,
+      addTripCheckin,
       addListing,
       findListing,
       addPet,

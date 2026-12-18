@@ -11,6 +11,8 @@ import {
   LuHeart,
   LuHouse,
   LuInfo,
+  LuLogIn,
+  LuLogOut,
   LuMenu,
   LuMessageSquare,
   LuPawPrint,
@@ -18,7 +20,7 @@ import {
   LuShieldCheck,
 } from "react-icons/lu";
 
-import { useHostModal, usePetSearch } from "@/app/hooks/usePetUI";
+import { useAuthModal, useHostModal, usePetSearch } from "@/app/hooks/usePetUI";
 import Logo from "./Logo";
 import {
   formatRangeShort,
@@ -45,7 +47,9 @@ function useSearchSummary() {
 const PetNavbar = () => {
   const openSearch = usePetSearch((state) => state.open);
   const openHost = useHostModal((state) => state.onOpen);
-  const { favorites, conversations } = useDemo();
+  const openAuth = useAuthModal((state) => state.open);
+  const { favorites, conversations, user, logout } = useDemo();
+  const loggedIn = Boolean(user && !user.isGuest);
   const unread = conversations.reduce((total, item) => total + item.unread, 0);
   const summary = useSearchSummary();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -145,7 +149,7 @@ const PetNavbar = () => {
             className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-bold text-ink shadow-sm transition hover:shadow-md"
           >
             <LuSearch size={16} strokeWidth={2.4} aria-hidden="true" />
-            <span className="hidden sm:inline">Buscar</span>
+            <span className="hidden sm:inline">Farejar</span>
           </button>
         </div>
 
@@ -156,6 +160,24 @@ const PetNavbar = () => {
         >
           Seja anfitrião
         </button>
+
+        {loggedIn ? (
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="hidden shrink-0 rounded-full px-4 py-2.5 text-sm font-extrabold text-ink transition hover:bg-white md:inline-flex"
+          >
+            Sair
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openAuth("login")}
+            className="hidden shrink-0 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-extrabold text-ink shadow-sm transition hover:shadow-md md:inline-flex"
+          >
+            Entrar
+          </button>
+        )}
 
         <div className="relative shrink-0" ref={menuRef}>
           <button
@@ -169,7 +191,7 @@ const PetNavbar = () => {
             <LuMenu size={18} strokeWidth={2.2} aria-hidden="true" />
             <span className="relative block h-8 w-8 overflow-hidden rounded-full bg-sand">
               <Image
-                src="/images/avatars/voce.jpg"
+                src={user?.image ?? "/images/avatars/voce.jpg"}
                 alt=""
                 fill
                 sizes="32px"
@@ -194,7 +216,7 @@ const PetNavbar = () => {
               <div className="mb-1 flex items-center gap-3 rounded-xl bg-sand/60 px-3 py-3">
                 <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-full">
                   <Image
-                    src="/images/avatars/voce.jpg"
+                    src={user?.image ?? "/images/avatars/voce.jpg"}
                     alt=""
                     fill
                     sizes="40px"
@@ -202,11 +224,13 @@ const PetNavbar = () => {
                   />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-ink">
-                    Oi! Você está explorando
+                  <p className="truncate text-sm font-extrabold text-ink">
+                    {loggedIn ? user?.name : "Oi! Você está explorando"}
                   </p>
                   <p className="truncate text-xs text-muted">
-                    Modo demonstração, sem cadastro
+                    {loggedIn
+                      ? (user?.email ?? "Conta Colo")
+                      : "Entre para salvar seus dados"}
                   </p>
                 </div>
               </div>
@@ -219,7 +243,7 @@ const PetNavbar = () => {
               >
                 <span className="inline-flex items-center gap-2.5">
                   <LuHeart size={16} aria-hidden="true" />
-                  Favoritos
+                  Cantinhos favoritos
                 </span>
                 {favorites.length > 0 && (
                   <span className="rounded-full bg-coral-soft px-2 py-0.5 text-[11px] font-extrabold text-coral-dark">
@@ -234,7 +258,7 @@ const PetNavbar = () => {
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
               >
                 <LuCalendarDays size={16} aria-hidden="true" />
-                Minhas reservas
+                Agenda da Matilha
               </Link>
               <Link
                 href="/pets"
@@ -243,7 +267,7 @@ const PetNavbar = () => {
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
               >
                 <LuPawPrint size={16} aria-hidden="true" />
-                Meus pets
+                Carteirinha dos pets
               </Link>
               <Link
                 href="/mensagens"
@@ -253,7 +277,7 @@ const PetNavbar = () => {
               >
                 <span className="inline-flex items-center gap-2.5">
                   <LuMessageSquare size={16} aria-hidden="true" />
-                  Mensagens
+                  Latidos & Miau
                 </span>
                 {unread > 0 && (
                   <span className="rounded-full bg-moss px-2 py-0.5 text-[11px] font-extrabold text-white">
@@ -280,6 +304,33 @@ const PetNavbar = () => {
                 Segurança
               </Link>
               <div className="my-1.5 h-px bg-line" />
+              {loggedIn ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeMenu();
+                    void logout();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-ink transition hover:bg-sand/60"
+                >
+                  <LuLogOut size={16} aria-hidden="true" />
+                  Sair da conta
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeMenu();
+                    openAuth("login");
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-ink transition hover:bg-sand/60"
+                >
+                  <LuLogIn size={16} aria-hidden="true" />
+                  Entrar ou criar conta
+                </button>
+              )}
               <Link
                 href="/seja-anfitriao"
                 role="menuitem"

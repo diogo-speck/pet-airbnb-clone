@@ -1,8 +1,8 @@
 # Colo — cuidado pet com cara de casa
 
-Uma versão demonstrável de um marketplace de cuidado pet inspirado no Rover: encontre anfitriões para **hospedagem**, **creche**, **passeio**, **visita em casa**, **cuidado na casa do tutor** e **treinamento**, converse por mensagem, agende um **Meet & Greet** gratuito, cadastre seus pets, avalie o cuidado e reserve em poucos toques.
+Marketplace de cuidado pet inspirado no Rover e na AllePets: encontre anfitriões para **hospedagem**, **creche**, **passeio**, **visita em casa**, **cuidado na casa do tutor** e **treinamento**, converse por mensagem, agende um **Meet & Greet** gratuito, cadastre seus pets, avalie o cuidado e reserve. Também tem três módulos de nicho: **Toca Sênior** (pets idosos e especiais), **Território Exótico** (aves, roedores e répteis) e **Santuário 1x1** (zero outros pets).
 
-O projeto nasceu de um clone de aluguel de imóveis. A experiência principal foi redesenhada para pets e roda **sem banco de dados, sem login e sem variáveis de ambiente**: os dados da demonstração ficam no navegador.
+A versão funcional usa **Next.js + Prisma + SQLite**: os dados ficam em um banco de verdade no servidor, com cadastro/login por e-mail e senha. Visitantes recebem uma conta convidada automática e podem explorar, reservar e publicar; ao criar conta, os dados do convidado passam para a conta.
 
 ## Como rodar
 
@@ -10,85 +10,138 @@ Requisitos: Node.js 20.9+ e pnpm 11 (o projeto usa `pnpm-lock.yaml`).
 
 ```bash
 pnpm install
+pnpm db:push
 pnpm dev
 ```
 
-Abra `http://localhost:3000`.
+Abra `http://localhost:3000`. O banco é criado em `prisma/dev.db` e recebe os 17 espaços de exemplo, avaliações e uma conta de demonstração na primeira requisição.
 
-Para gerar a versão estática (Space/demo navegável, sem servidor):
+### Conta de demonstração
 
-```bash
-pnpm build
-```
+- E-mail: `demo@colo.app`
+- Senha: `colo1234`
 
-A saída fica em `out/` e pode ser servida por qualquer hospedagem estática. Os 14 lugares conhecidos são pré-gerados; um espaço publicado em "Seja anfitrião" usa a rota cliente `/listings/local?id=...`, pois ele só existe no navegador.
+Ela já vem com a pet Luna, dois favoritos, uma reserva em Florianópolis e uma conversa com a Marina.
 
-## O que dá para fazer na demonstração
+## O que dá para fazer
 
-- **Explorar** 14 lugares em 7 cidades, com fotos, avaliações, regras de porte, espécie e quintal.
+- **Explorar** 17 lugares em 7 cidades, com fotos, avaliações, regras de porte, espécie e quintal.
 - **Buscar** em 4 passos: serviço, cidade, datas e quantidade de pets.
-- **Filtrar** por serviço (hospedagem, creche, passeio, visita, cuidado na casa do tutor e treinamento) e por perfil: casas com quintal, só gatos, cães grandes, aceita filhotes, aceita idosos e aplica medicação.
-- **Ver detalhes** de cada lugar: galeria com lightbox, anfitrião com selos (Star Sitter e verificação de antecedentes básica ou avançada), experiência, "um dia típico", serviços e preços, comodidades, mapa ilustrado, avaliações e calendário com datas ocupadas bloqueadas.
-- **Reservar** escolhendo o serviço (quando o anfitrião oferece mais de um, cada um com seu preço), datas, pet do perfil, quantidade de pets e forma de pagamento simulada (Pix ou cartão). O total mostra o preço por unidade e a taxa de serviço de 10%.
+- **Filtrar** por serviço e por perfil: casas com quintal, só gatos, cães grandes, aceita filhotes, aceita idosos, aplica medicação, **Toca Sênior**, **Exóticos** e **Santuário 1x1**.
+- **Cuidado especializado**: selos de especialidade no cartão e no perfil do anfitrião, com detalhes de acessibilidade, catificação, terrário, exclusividade 1x1 e protocolo de medicação.
+- **Protocolo de medicação**: ao reservar com anfitrião que aplica remédio ou insulina, o tutor registra horário, dose e observações; o protocolo aparece na Agenda da Matilha.
+- **Publicar com selos**: no formulário de anfitrião, escolha os Selos de Especialidade, as espécies exóticas aceitas e os recursos do espaço (piso antiderrapante, rampas, luz noturna, tomada no terrário, muro alto etc.).
+- **Plano B (anfitrião reserva)**: toda reserva nova recebe um anfitrião standby compatível na mesma cidade. Na Agenda da Matilha, o tutor pode acionar o Plano B; a estadia é transferida e a diferença da diária fica por conta da Garantia Colo.
+- **Viagem compartilhada**: cada reserva gera um link somente-leitura em `/acompanhar/[token]` para a família ver anfitrião, datas, pets, protocolo de medicação, registros do dia e relatório, sem criar conta.
+- **Registro do dia e alerta de anomalia**: o tutor registra água, comida, humor e observação. Se dois registros seguidos saírem do padrão (pouca água, comida parcial ou pet apático), aparece um alerta com atalho para falar com o anfitrião.
+- **Relatório de check-out e manual vivo**: o relatório da estadia fica salvo na reserva e aparece no card do pet em `/pets` como manual vivo, para facilitar a próxima hospedagem.
+- **Ver detalhes** de cada lugar: galeria com lightbox, anfitrião com selos, experiência, "um dia típico", serviços e preços, comodidades, mapa ilustrado, avaliações e calendário com datas ocupadas bloqueadas.
+- **Reservar** escolhendo o serviço, datas, pet do perfil, quantidade de pets e forma de pagamento simulada (Pix ou cartão). O total mostra o preço por unidade e a taxa de serviço de 10%.
 - **Agendar Meet & Greet** gratuito direto no perfil do anfitrião; os encontros aparecem em `/reservas`.
-- **Conversar por mensagem** com o anfitrião em `/mensagens`, com respostas rápidas, respostas simuladas, bloqueio e denúncia.
-- **Cadastrar pets** em `/pets`: nome, espécie, porte, idade, raça e rotina/cuidados.
-- **Avaliar** uma reserva em `/reservas`; a avaliação aparece no perfil do anfitrião.
-- **Páginas de serviço** em `/servicos/[servico]` (hospedagem, creche, passeio, visita, casa e treino), com o que está incluído, anfitriões disponíveis e como funciona.
-- **Central de ajuda** em `/ajuda`, página de **segurança e garantia** em `/seguranca` e página **quero ser anfitrião** em `/seja-anfitriao` com calculadora de ganhos.
-- **Gerenciar reservas** em `/reservas` (a rota antiga `/viagens` redireciona para ela): reservas, Meet & Greets agendados, cancelamento e avaliação.
+- **Conversar por mensagem** com o anfitrião em `/mensagens`. Anfitriões de exemplo respondem automaticamente; um anfitrião com conta pode responder de verdade.
+- **Cadastrar pets** em `/pets`: nome, espécie (cão, gato ou exótico), porte, idade, raça e rotina/cuidados.
+- **Avaliar** uma reserva em `/reservas`; a avaliação aparece no perfil do anfitrião e atualiza a nota.
 - **Salvar favoritos** pelo coração dos cartões e revisar em `/favoritos`.
-- **Publicar um espaço** em "Seja anfitrião" (ou pela página `/seja-anfitriao`): escolha o serviço, cidade, texto, preço, capacidade, pets aceitos, quintal e uma foto de capa.
-- **Tema responsivo** para celular, tablet e desktop, com navegação por teclado e foco visível.
+- **Publicar um espaço** em "Seja anfitrião" (ou em `/seja-anfitriao`): o anúncio fica salvo no banco e aparece para todos os tutores.
+- **Criar conta e entrar** pelo botão "Entrar" no topo ou pelo menu.
+- **Páginas de serviço** em `/servicos/[servico]`, **central de ajuda** em `/ajuda`, **segurança** em `/seguranca` e **quero ser anfitrião** em `/seja-anfitriao`.
 
-### Onde os dados ficam
+## Nichos e Selos de Especialidade
 
-Favoritos, reservas, espaços publicados, pets, mensagens, Meet & Greets e avaliações ficam em `localStorage`, na chave `colo-demo-v1`. Nada é enviado a um servidor. Para voltar ao estado inicial, apague essa chave no console do navegador:
+| Selo | Para quem | O que o anfitrião pode marcar |
+| :--- | :--- | :--- |
+| **Toca Sênior** | Pets idosos, cegos, surdos ou com mobilidade reduzida | Casa térrea/sem escadas, piso antiderrapante, rampas, luz noturna, insulina e medicação em horário rígido |
+| **Território Exótico** | Aves, roedores e répteis | Espécies aceitas, tomada junto ao terrário, controle de temperatura/umidade, alimento vivo, ambiente silencioso |
+| **Santuário 1x1** | Pets reativos, medrosos ou que não dividem espaço | Exclusividade garantida (capacidade 1), muro alto, ambiente silencioso, passeios em horários alternativos |
+| **Selo Vet** | Anfitriões estudantes ou técnicos de veterinária | Aparece como selo de confiança no perfil |
 
-```js
-localStorage.removeItem("colo-demo-v1");
-```
+Os selos ficam no banco (`Listing.specialties` e campos de nicho), aparecem nos cartões e no perfil do anfitrião e alimentam os filtros da home e da busca. O formulário de publicação força capacidade 1 quando o selo Santuário 1x1 é escolhido e troca a espécie para `exoticos` quando o selo Território Exótico está ativo.
 
-O estado inicial traz dois favoritos, uma reserva de demonstração em Florianópolis, um pet (Luna), uma conversa com a Marina e nenhum Meet & Greet. Anfitriões, preços, avaliações, pagamentos e respostas são fictícios e simulados.
+### Microcopy com tema pet
 
-## Rotas novas
+A interface usa termos como **Farejar anfitriões**, **Cantinhos favoritos**, **Agenda da Matilha**, **Carteirinha dos pets**, **Latidos & Miau**, **Pulo do gato** (voltar ao topo), **5 patinhas** nas avaliações, **Espalhando os petiscos...** no carregamento, **Oops! O cachorro enterrou essa página no quintal** no 404 e **Ops, alguém mordeu o cabo da internet** no erro. Pagamento, medicação e contrato de exclusividade continuam com texto direto e sério.
+
+## Banco de dados
+
+O schema fica em `prisma/schema.prisma` (SQLite). Comandos úteis:
+
+| Comando | O que faz |
+| :--- | :--- |
+| `pnpm db:push` | Cria/atualiza as tabelas no banco local |
+| `pnpm db:studio` | Abre o Prisma Studio para ver os dados |
+| `pnpm prisma generate` | Regenera o cliente Prisma |
+
+Para produção, use um Postgres gratuito (Neon, Prisma Postgres ou Supabase):
+
+1. Crie o banco e copie a string de conexão.
+2. Em `prisma/schema.prisma`, troque `provider = "sqlite"` por `provider = "postgresql"`.
+3. Defina `DATABASE_URL` com a string do banco e rode `pnpm prisma db push`.
+
+O SQLite local é ótimo para desenvolvimento e demonstração, mas em hospedagens serverless (como a Vercel) o arquivo não persiste — por isso o Postgres gratuito é o caminho recomendado para publicar.
+
+## Hospedagem
+
+### Opção recomendada: Vercel + Neon (ou Prisma Postgres)
+
+- **Vercel Hobby** é grátis, mas o plano é pessoal e não comercial; para uso comercial, o plano Pro é pago. A Vercel não oferece mais Postgres próprio: o banco vem do Marketplace.
+- **Neon** (grátis): 1 GB de armazenamento, 100 CU-hours por projeto, sem cartão, com scale-to-zero. Bom para começar.
+- **Prisma Postgres** (grátis): 2 GB, 200 mil operações por mês, sem cartão, e integra bem com o Prisma que o projeto já usa.
+- **Supabase** (grátis): 500 MB, mas o projeto pausa depois de 1 semana sem uso.
+
+Passos: crie o banco no Neon ou Prisma Postgres, troque o provider para `postgresql`, defina `DATABASE_URL` nas variáveis de ambiente da Vercel, rode `pnpm prisma db push` apontando para o banco de produção e publique o repositório na Vercel.
+
+### Alternativas
+
+- **Prisma Compute + Prisma Postgres**: hospeda o app e o banco no mesmo lugar, com plano gratuito para projetos pequenos.
+- **Render**: web service grátis, mas dorme depois de 15 minutos sem acesso (o primeiro acesso fica lento); precisa de um Postgres externo ou pago.
+- **Railway / Fly.io**: bons para quem quer container sempre ligado; têm crédito gratuito limitado e custo baixo depois.
+- **VPS próprio (Hetzner, DigitalOcean, Contabo)**: mais controle e custo previsível, mas exige configurar servidor, HTTPS e backup.
+
+Para uma demonstração ou MVP, **Vercel Hobby + Neon** é o caminho mais rápido e gratuito; para uso comercial na Vercel, considere o plano Pro ou uma das alternativas acima.
+
+## Rotas principais
 
 | Rota | Descrição |
 | :--- | :--- |
-| `/` | Página inicial com busca rápida, serviços, categorias, resultados, como funciona, segurança, chamada para anfitriões, depoimentos e FAQ |
+| `/` | Página inicial com busca rápida, serviços, resultados, como funciona, segurança, depoimentos e FAQ |
 | `/listings/[listingId]` | Detalhes do lugar, galeria, serviços e preços, avaliações, Meet & Greet, mensagem e reserva |
 | `/servicos/[service]` | Página de cada serviço (`hospedagem`, `creche`, `passeio`, `visita`, `casa`, `treino`) |
-| `/viagens` | Reservas, Meet & Greets agendados, cancelamento e avaliação |
+| `/reservas` | Agenda da Matilha: reservas, Plano B, link para a família, registro do dia, relatório de check-out, Meet & Greets, cancelamento e avaliação |
+| `/acompanhar/[token]` | Página pública somente-leitura para a família acompanhar a estadia |
 | `/favoritos` | Lugares salvos |
 | `/pets` | Perfis dos pets do tutor (criar, editar e remover) |
 | `/mensagens` e `/mensagens/[conversationId]` | Caixa de entrada e conversa com o anfitrião |
 | `/ajuda` | Central de ajuda com perguntas frequentes |
-| `/seguranca` | Segurança, verificação, Garantia Colo, suporte 24/7 e boas práticas |
+| `/seguranca` | Segurança, verificação, Garantia Colo e boas práticas |
 | `/seja-anfitriao` | Como ser anfitrião, calculadora de ganhos e publicação de espaço |
-
-Nesta branch estática, as rotas antigas (`/trips`, `/favorites`, `/reservations`, `/properties`) só redirecionam para a demo atual, e as APIs legadas em `/api/*` respondem que estão indisponíveis. O código legado continua no repositório para referência, isolado do build, dos tipos e do lint; ele não faz parte do fluxo demonstrável nem exige banco, login ou variáveis de ambiente.
 
 ## Estrutura principal
 
 ```text
 app/
-├── components/pet/        # UI e dados da demo (data, DemoProvider, busca, anfitrião, cartões, modais, rodapé)
-├── listings/[listingId]/  # Página de detalhes (PetListingClient, galeria e reserva)
+├── api/                   # Rotas de servidor (auth, state, favorites, trips, spaces, pets, conversations, meet-greets, reviews)
+├── components/pet/        # UI da demo (data, DemoProvider, busca, anfitrião, cartões, modais, AuthModal, rodapé)
+├── listings/[listingId]/  # Página de detalhes
 ├── servicos/[service]/    # Páginas de serviço
-├── reservas/              # Minhas reservas, Meet & Greets e avaliações
+├── reservas/              # Agenda da Matilha, Plano B, diário, relatório, Meet & Greets e avaliações
+├── acompanhar/[token]/    # Link público somente-leitura da estadia
 ├── favoritos/             # Favoritos
 ├── pets/                  # Perfis dos pets
 ├── mensagens/             # Caixa de entrada e conversa
 ├── ajuda/                 # Central de ajuda
 ├── seguranca/             # Segurança e garantia
 ├── seja-anfitriao/        # Quero ser anfitrião
-├── hooks/usePetUI.ts      # Stores Zustand dos modais de busca e anfitrião
+├── hooks/usePetUI.ts      # Stores Zustand dos modais
 ├── layout.tsx             # Fontes, provider, navbar, modais e rodapé
-├── page.tsx               # Lê os parâmetros de busca e entrega à página inicial
 └── globals.css            # Tokens de cor/fonte, calendário e utilitários visuais
-public/images/
-├── pet/                   # Fotos dos lugares e da página inicial
-└── avatars/               # Avatares dos anfitriões
+lib/
+├── db.ts                  # Cliente Prisma
+├── auth.ts                # Sessões, hash de senha e usuário convidado
+├── seed.ts                # Dados iniciais (17 espaços, avaliações, conta demo)
+├── state.ts               # Monta o estado do usuário para o app
+├── serializers.ts         # Converte registros do banco para os tipos da UI
+└── pet-types.ts           # Tipos compartilhados entre servidor e cliente
+prisma/schema.prisma       # Modelos do banco
 ```
 
 ## Scripts
@@ -96,18 +149,18 @@ public/images/
 | Comando | O que faz |
 | :--- | :--- |
 | `pnpm dev` | Servidor de desenvolvimento |
-| `pnpm build` | Exporta a demo estática para `out/` |
-| `pnpm start` | Servidor Next (não é necessário para a saída estática) |
+| `pnpm build` | Build de produção |
+| `pnpm start` | Servidor de produção |
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Gera os tipos das rotas e roda o TypeScript |
-| `pnpm test` | Vitest (28 arquivos, 224 testes) |
-| `pnpm test:coverage` | Vitest com cobertura; a camada antiga de servidor/API segue com meta de 100% |
+| `pnpm db:push` | Sincroniza o schema com o banco |
+| `pnpm test` | Vitest (testes legados do backend antigo) |
 
-A UI nova da demo (pet, serviços, pets, mensagens, ajuda, segurança e seja anfitrião) é validada no navegador e fica fora da meta de cobertura, que continua valendo para o backend original e seus componentes.
+O código legado do clone de imóveis (NextAuth, APIs antigas e testes correspondentes) continua no repositório isolado do build, dos tipos e do lint.
 
 ## Tecnologia
 
-Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Zustand, date-fns, react-date-range e react-icons. Prisma, NextAuth, MongoDB e Cloudinary seguem instalados para o código legado.
+Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Prisma 6, SQLite, bcrypt, Zustand, date-fns, react-date-range e react-icons.
 
 ## Créditos das imagens
 

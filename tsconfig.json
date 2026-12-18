@@ -70,6 +70,7 @@
     "app/reservations/ReservationsClient.tsx",
     "app/trips/TripsClient.tsx",
     "app/viagens/TripsClient.tsx",
-    "pages/**"
+    "pages/**",
+    "tests/**"
   ]
 }

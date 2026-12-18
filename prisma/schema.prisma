@@ -1,77 +1,217 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Schema do Colo — versão funcional com banco de dados.
+// SQLite por padrão (arquivo local, gratuito). Para produção, troque o
+// provider para "postgresql" e use a URL de um banco gratuito (Neon, Supabase).
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mongodb"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id             String    @id @default(auto()) @map("_id") @db.ObjectId
-  name           String?
-  email          String?   @unique
-  emailVerified  DateTime?
-  image          String?
-  hashedPassword String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  favoriteIds    String[]  @db.ObjectId
+  id                String   @id @default(cuid())
+  name              String
+  email             String?  @unique
+  phone             String?
+  hashedPassword    String?
+  image             String?
+  isGuest           Boolean  @default(false)
+  isSeed            Boolean  @default(false)
+  bio               String?
+  since             Int?
+  superhost         Boolean  @default(false)
+  responseTime      String?
+  backgroundCheck   String?
+  repeatClientsPct  Int?
+  responseRate      Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  accounts     Account[]
-  listings     Listing[]
-  reservations Reservation[]
+  sessions             Session[]
+  listings             Listing[]
+  pets                 Pet[]
+  reservations         Reservation[]
+  favorites            Favorite[]
+  conversationsAsTutor Conversation[] @relation("TutorConversations")
+  conversationsAsHost  Conversation[] @relation("HostConversations")
+  messages             Message[]
+  meetGreets           MeetGreet[]
+  reviews              Review[]
 }
 
-model Account {
-  id                String  @id @default(auto()) @map("_id") @db.ObjectId
-  userId            String  @db.ObjectId
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String? @db.String
-  access_token      String? @db.String
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String? @db.String
-  session_state     String?
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
 }
 
 model Listing {
-  id            String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId        String   @db.ObjectId
-  title         String
-  description   String
-  imageSrc      String
-  createdAt     DateTime @default(now())
-  category      String
-  roomCount     Int
-  bathroomCount Int
-  guestCount    Int
-  locationValue String
-  price         Int
+  id               String   @id
+  userId           String
+  title            String
+  description      String
+  city             String
+  state            String
+  neighborhood     String
+  service          String
+  services         String
+  price            Int
+  priceUnit        String
+  serviceRates     String?
+  rating           Float    @default(5)
+  reviewCount      Int      @default(0)
+  isNew            Boolean  @default(false)
+  images           String
+  capacity         Int
+  species          String
+  petSizes         String
+  onlyCats         Boolean  @default(false)
+  yard             Boolean  @default(false)
+  amenities        String
+  typicalDay       String?
+  experience       String?
+  acceptsPuppies   Boolean  @default(false)
+  acceptsSeniors   Boolean  @default(false)
+  offersMedication Boolean  @default(false)
+  specialties      String   @default("[]")
+  exoticSpecies    String   @default("[]")
+  accessible       Boolean  @default(false)
+  nonSlip          Boolean  @default(false)
+  ramps            Boolean  @default(false)
+  nightLight       Boolean  @default(false)
+  insulinSupport   Boolean  @default(false)
+  catification     Boolean  @default(false)
+  highWalls        Boolean  @default(false)
+  quietSpace       Boolean  @default(false)
+  offPeakWalks     Boolean  @default(false)
+  terrariumPower   Boolean  @default(false)
+  humidityControl  Boolean  @default(false)
+  liveFood         Boolean  @default(false)
+  vetStudent       Boolean  @default(false)
+  exclusiveOnly    Boolean  @default(false)
+  createdAt        DateTime @default(now())
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reservations Reservation[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reservations  Reservation[]
+  favorites     Favorite[]
+  conversations Conversation[]
+  meetGreets    MeetGreet[]
+  reviews       Review[]
+}
+
+model Pet {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  species   String
+  size      String
+  age       String
+  breed     String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Reservation {
-  id         String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId     String   @db.ObjectId
-  listingId  String   @db.ObjectId
+  id         String   @id @default(cuid())
+  userId     String
+  listingId  String
+  service    String?
   startDate  DateTime
   endDate    DateTime
   totalPrice Int
-  createdAt  DateTime @default(now())
+  pets       Int      @default(1)
+  nights     Int      @default(1)
+  payment    String?
+  petIds          String?
+  careNotes       String?
+  backupListingId String?
+  failoverAt      DateTime?
+  shareToken      String?  @unique
+  reportNotes     String?
+  checkins        String?
+  createdAt       DateTime @default(now())
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  listingId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  listingId String
+  tutorId   String
+  hostId    String
+  hostName  String
+  blocked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  listing  Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  tutor    User      @relation("TutorConversations", fields: [tutorId], references: [id], onDelete: Cascade)
+  host     User      @relation("HostConversations", fields: [hostId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([listingId, tutorId])
+}
+
+model Message {
+  id             String    @id @default(cuid())
+  conversationId String
+  senderId       String
+  from           String
+  text           String
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model MeetGreet {
+  id        String   @id @default(cuid())
+  userId    String
+  listingId String
+  date      String
+  time      String
+  note      String   @default("")
+  status    String   @default("confirmado")
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  listingId String
+  userId    String?
+  author    String
+  pet       String
+  rating    Int
+  date      String
+  text      String
+  createdAt DateTime @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 }

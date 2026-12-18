@@ -38,8 +38,8 @@ interface BookingCardProps {
 }
 
 const BOOK_LABEL: Record<ServiceId, string> = {
-  hospedagem: "Reservar estadia",
-  creche: "Reservar diária",
+  hospedagem: "Garantir a toca",
+  creche: "Garantir a diária",
   passeio: "Agendar passeio",
   visita: "Agendar visita",
   casa: "Reservar cuidado em casa",
@@ -54,6 +54,7 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
   const [pets, setPets] = useState(1);
   const [petId, setPetId] = useState<string>(petProfiles[0]?.id ?? "");
   const [payment, setPayment] = useState<"pix" | "cartao">("pix");
+  const [careNotes, setCareNotes] = useState("");
 
   const disabledDates = useMemo(
     () => expandDisabledDates(blocks, listing.id),
@@ -84,6 +85,7 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
       service,
       payment,
       petIds: petId ? [petId] : undefined,
+      careNotes: careNotes.trim() || undefined,
     });
 
     toast.success("Reserva confirmada. Seu pet vai amar!");
@@ -175,6 +177,13 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
         </div>
       )}
 
+      {listing.exclusiveOnly && (
+        <div className="border-t border-line bg-sun/20 px-5 py-3 text-xs font-bold leading-relaxed text-ink">
+          Santuário 1x1: a agenda fica travada só para o seu pet. Nenhum outro
+          animal na casa durante a estadia.
+        </div>
+      )}
+
       <div className="border-t border-line pt-3">
         <div className="flex items-center justify-between gap-3 px-5 pb-1">
           <p className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
@@ -255,6 +264,30 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
         </div>
       </div>
 
+      {(listing.offersMedication || listing.insulinSupport) && (
+        <div className="border-t border-line px-5 py-4">
+          <label
+            htmlFor="booking-care"
+            className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
+          >
+            Protocolo de medicação (horário, dose e observações)
+          </label>
+          <textarea
+            id="booking-care"
+            value={careNotes}
+            onChange={(event) => setCareNotes(event.target.value)}
+            rows={2}
+            maxLength={400}
+            placeholder="Ex.: Insulina às 8h e 20h, 2 unidades. Comprimido após o jantar."
+            className="w-full resize-none rounded-xl border-2 border-line bg-white px-3.5 py-2.5 text-sm font-semibold text-ink outline-none transition placeholder:font-normal placeholder:text-muted/70 focus:border-coral"
+          />
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            O anfitrião recebe esse protocolo na reserva e registra cada
+            aplicação com carimbo de horário.
+          </p>
+        </div>
+      )}
+
       <div className="border-t border-line px-5 pb-5 pt-4">
         {valid ? (
           <dl className="space-y-2.5 text-sm">
@@ -334,8 +367,8 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
             className="mt-0.5 shrink-0 text-moss"
             aria-hidden="true"
           />
-          Garantia Colo incluída e pagamento simulado: a reserva fica salva no
-          seu navegador.
+          Garantia Colo incluída: Plano B pré-aprovado na mesma região e
+          pagamento simulado. A reserva fica salva na sua conta.
         </p>
       </div>
     </div>

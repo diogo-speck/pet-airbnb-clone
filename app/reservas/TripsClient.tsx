@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 
 import { useDemo } from "@/app/components/pet/DemoProvider";
 import ReviewModal from "@/app/components/pet/ReviewModal";
+import TripExtras from "./TripExtras";
 import {
   SERVICE_META,
   conversationHref,
@@ -38,6 +39,9 @@ const TripsClient = () => {
   const {
     trips,
     cancelTrip,
+    failoverTrip,
+    saveTripReport,
+    addTripCheckin,
     findListing,
     ready,
     meetGreets,
@@ -88,11 +92,11 @@ const TripsClient = () => {
             Suas reservas
           </p>
           <h1 className="mt-2 font-display text-[38px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[46px]">
-            Minhas reservas
+            Agenda da Matilha
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
             Tudo o que está marcado para o seu pet, incluindo os encontros de
-            Meet & Greet. Tudo fica salvo neste navegador.
+            Meet & Greet. Tudo fica salvo na sua conta.
           </p>
         </div>
         <Link
@@ -302,7 +306,25 @@ const TripsClient = () => {
                         {trip.nights} {trip.nights === 1 ? unit : `${unit}s`} ·
                         com {listing.host.name}
                       </p>
+                      {trip.careNotes && (
+                        <p className="rounded-xl bg-sage/70 px-3 py-2 text-xs font-semibold leading-relaxed text-moss-dark">
+                          Protocolo de medicação: {trip.careNotes}
+                        </p>
+                      )}
                     </div>
+
+                    <TripExtras
+                      trip={trip}
+                      backupListing={
+                        trip.backupListingId
+                          ? findListing(trip.backupListingId)
+                          : undefined
+                      }
+                      onFailover={() => failoverTrip(trip.id)}
+                      onSaveReport={(notes) => saveTripReport(trip.id, notes)}
+                      onCheckin={(input) => addTripCheckin(trip.id, input)}
+                      onOpenChat={() => openChat(listing.id)}
+                    />
 
                     <div className="mt-auto pt-5">
                       <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">

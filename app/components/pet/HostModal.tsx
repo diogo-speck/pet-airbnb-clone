@@ -17,12 +17,18 @@ import { useHostModal } from "@/app/hooks/usePetUI";
 import { useDemo } from "./DemoProvider";
 import {
   DESTINATIONS,
+  EXOTIC_SPECIES_META,
+  NICHE_FEATURES,
   SERVICE_IDS,
   SERVICE_META,
+  SPECIALTY_META,
   listingHref,
+  type ExoticSpeciesId,
+  type NicheFeatureKey,
   type PetListing,
   type ServiceId,
   type SpeciesId,
+  type SpecialtyId,
 } from "./data";
 
 const SERVICES: ServiceId[] = SERVICE_IDS;
@@ -121,6 +127,47 @@ const HostDialog = () => {
   const [yard, setYard] = useState(false);
   const [cover, setCover] = useState(DEFAULT_COVER.hospedagem);
   const [error, setError] = useState("");
+  const [specialties, setSpecialties] = useState<SpecialtyId[]>([]);
+  const [exoticSpecies, setExoticSpecies] = useState<ExoticSpeciesId[]>([]);
+  const [features, setFeatures] = useState<Record<NicheFeatureKey, boolean>>({
+    accessible: false,
+    nonSlip: false,
+    ramps: false,
+    nightLight: false,
+    insulinSupport: false,
+    catification: false,
+    highWalls: false,
+    quietSpace: false,
+    offPeakWalks: false,
+    terrariumPower: false,
+    humidityControl: false,
+    liveFood: false,
+    vetStudent: false,
+  });
+
+  const toggleSpecialty = (id: SpecialtyId) => {
+    const active = specialties.includes(id);
+    setSpecialties(
+      active
+        ? specialties.filter((item) => item !== id)
+        : [...specialties, id],
+    );
+    if (id === "exclusivo" && !active) {
+      setCapacity(1);
+    }
+  };
+
+  const toggleExotic = (id: ExoticSpeciesId) => {
+    setExoticSpecies((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  };
+
+  const toggleFeature = (key: NicheFeatureKey) => {
+    setFeatures((current) => ({ ...current, [key]: !current[key] }));
+  };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -177,16 +224,29 @@ const HostDialog = () => {
     const destination =
       DESTINATIONS.find((item) => item.city === city) ?? DESTINATIONS[0];
     const unit = SERVICE_META[service].unit;
+    const hasExotic = specialties.includes("exoticos");
+    const hasExclusive = specialties.includes("exclusivo");
     // Walks are always for dogs, whatever was picked for the other services.
-    const effectiveAccepts = service === "passeio" ? "caes" : accepts;
+    const effectiveAccepts = hasExotic
+      ? "exoticos"
+      : service === "passeio"
+        ? "caes"
+        : accepts;
     const petsLabel =
-      effectiveAccepts === "todos"
-        ? "cães e gatos"
-        : effectiveAccepts === "caes"
-          ? "cães"
-          : "gatos";
+      effectiveAccepts === "exoticos"
+        ? "pets exóticos"
+        : effectiveAccepts === "todos"
+          ? "cães e gatos"
+          : effectiveAccepts === "caes"
+            ? "cães"
+            : "gatos";
     const canHaveYard =
-      yard && (service === "hospedagem" || service === "creche");
+      !hasExotic && yard && (service === "hospedagem" || service === "creche");
+    const activeFeatures = Object.fromEntries(
+      NICHE_FEATURES.filter((feature) =>
+        specialties.includes(feature.specialty),
+      ).map((feature) => [feature.key, features[feature.key]]),
+    ) as Record<NicheFeatureKey, boolean>;
 
     const listing: PetListing = {
       id: `meu-espaco-${Date.now()}`,
@@ -209,23 +269,32 @@ const HostDialog = () => {
       reviewCount: 0,
       isNew: true,
       images: [cover, ...(COVER_GALLERY[cover] ?? []).filter((src) => src !== cover)],
-      capacity,
-      species:
-        effectiveAccepts === "todos"
+      capacity: hasExclusive ? 1 : capacity,
+      species: hasExotic
+        ? ["exoticos"]
+        : effectiveAccepts === "todos"
           ? ["caes", "gatos"]
           : effectiveAccepts === "caes"
             ? ["caes"]
             : ["gatos"],
-      petSizes:
-        effectiveAccepts === "gatos"
+      petSizes: hasExotic
+        ? ["pequeno"]
+        : effectiveAccepts === "gatos"
           ? ["pequeno", "medio"]
           : ["pequeno", "medio", "grande"],
-      onlyCats: effectiveAccepts === "gatos",
+      onlyCats: !hasExotic && effectiveAccepts === "gatos",
       yard: canHaveYard,
+      acceptsSeniors: specialties.includes("senior") || undefined,
+      offersMedication: specialties.includes("senior") || undefined,
+      specialties,
+      exoticSpecies: hasExotic ? exoticSpecies : [],
+      exclusiveOnly: hasExclusive,
+      ...activeFeatures,
       amenities: [
         "Anfitrião verificado",
         "Atualizações diárias com fotos",
         "Cancelamento flexível",
+        ...specialties.map((id) => SPECIALTY_META[id].label),
         effectiveAccepts === "gatos"
           ? "Ambiente exclusivo para gatos"
           : `Recebe ${petsLabel}`,
@@ -241,7 +310,7 @@ const HostDialog = () => {
         avatar: "/images/avatars/voce.jpg",
         since: 2026,
         superhost: false,
-        bio: "Novo anfitrião no Colo. Este espaço foi publicado no modo demonstração e está salvo no seu navegador.",
+        bio: "Novo anfitrião no Colo. Este espaço foi publicado na plataforma.",
         responseTime: "Responde em até 1 hora",
       },
       reviews: [],
@@ -293,8 +362,8 @@ const HostDialog = () => {
           <div className="flex items-start gap-3 rounded-2xl bg-sage px-4 py-3.5 text-sm text-moss-dark">
             <LuSparkles size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
             <p className="leading-relaxed">
-              Nesta demonstração o espaço fica salvo só no seu navegador. Sem
-              cadastro, sem cobrança e sem burocracia.
+              Seu espaço fica salvo na sua conta e aparece para todos os
+              tutores. Publicar é gratuito.
             </p>
           </div>
 
@@ -447,7 +516,13 @@ const HostDialog = () => {
             </div>
           </section>
 
-          <section className={service === "passeio" ? "hidden" : undefined}>
+          <section
+            className={
+              service === "passeio" || specialties.includes("exoticos")
+                ? "hidden"
+                : undefined
+            }
+          >
             <p className={labelClass}>Quem você recebe?</p>
             <div className="flex flex-wrap gap-2">
               {(
@@ -498,6 +573,118 @@ const HostDialog = () => {
                   <LuCheck size={14} strokeWidth={3} aria-hidden="true" />
                 </span>
               </button>
+            )}
+          </section>
+
+          <section>
+            <p className={labelClass}>Selos de Especialidade</p>
+            <p className="mb-3 text-xs leading-relaxed text-muted">
+              Escolha o que você sabe cuidar além do básico. Cada selo mostra o
+              seu espaço para tutores que procuram exatamente isso.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {(Object.keys(SPECIALTY_META) as SpecialtyId[]).map((id) => {
+                const meta = SPECIALTY_META[id];
+                const Icon = meta.icon;
+                const selected = specialties.includes(id);
+
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => toggleSpecialty(id)}
+                    aria-pressed={selected}
+                    className={`flex flex-col items-start gap-2 rounded-2xl border-2 px-3.5 py-3.5 text-left transition ${
+                      selected
+                        ? "border-coral bg-coral-soft/60"
+                        : "border-line hover:border-ink/25"
+                    }`}
+                  >
+                    <Icon
+                      size={19}
+                      className={selected ? "text-coral-dark" : "text-ink"}
+                      aria-hidden="true"
+                    />
+                    <span className="text-[13px] font-extrabold leading-tight text-ink">
+                      {meta.label}
+                    </span>
+                    <span className="text-[11px] leading-snug text-muted">
+                      {meta.short}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {specialties.includes("exoticos") && (
+              <div className="mt-4 rounded-2xl border border-line bg-cream/60 p-4">
+                <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                  Espécies que você recebe
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(EXOTIC_SPECIES_META) as ExoticSpeciesId[]).map(
+                    (id) => {
+                      const meta = EXOTIC_SPECIES_META[id];
+                      const selected = exoticSpecies.includes(id);
+
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => toggleExotic(id)}
+                          aria-pressed={selected}
+                          className={`rounded-full border-2 px-3.5 py-1.5 text-xs font-extrabold transition ${
+                            selected
+                              ? "border-ink bg-ink text-cream"
+                              : "border-line bg-white text-ink hover:border-ink/30"
+                          }`}
+                        >
+                          {meta.label}
+                        </button>
+                      );
+                    },
+                  )}
+                </div>
+              </div>
+            )}
+
+            {specialties.length > 0 && (
+              <div className="mt-4 space-y-2.5">
+                {NICHE_FEATURES.filter((feature) =>
+                  specialties.includes(feature.specialty),
+                ).map((feature) => {
+                  const Icon = feature.icon;
+                  const active = features[feature.key];
+
+                  return (
+                    <button
+                      key={feature.key}
+                      type="button"
+                      onClick={() => toggleFeature(feature.key)}
+                      aria-pressed={active}
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-line px-4 py-3 text-left transition hover:border-ink/25"
+                    >
+                      <span className="inline-flex items-center gap-2.5 text-sm font-extrabold text-ink">
+                        <Icon
+                          size={16}
+                          className="shrink-0 text-coral-dark"
+                          aria-hidden="true"
+                        />
+                        {feature.label}
+                      </span>
+                      <span
+                        className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition ${
+                          active
+                            ? "border-coral bg-coral text-white"
+                            : "border-line text-transparent"
+                        }`}
+                      >
+                        <LuCheck size={14} strokeWidth={3} aria-hidden="true" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </section>
 

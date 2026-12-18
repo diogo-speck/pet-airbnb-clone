@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   LuArrowRight,
+  LuBird,
   LuCat,
   LuCheck,
   LuDog,
@@ -58,7 +59,7 @@ const labelClass =
 
 const PetsClient = () => {
   useScrollToTop();
-  const { pets, addPet, updatePet, removePet, ready } = useDemo();
+  const { pets, trips, addPet, updatePet, removePet, ready } = useDemo();
   const [form, setForm] = useState<PetForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -115,7 +116,7 @@ const PetsClient = () => {
       toast.success(`${name} foi atualizado.`);
     } else {
       addPet(payload);
-      toast.success(`${name} entrou no seu perfil.`);
+      toast.success(`${name} entrou na sua matilha.`);
     }
 
     closeForm();
@@ -124,7 +125,7 @@ const PetsClient = () => {
   const onDelete = (pet: StoredPet) => {
     removePet(pet.id);
     setConfirmDelete(null);
-    toast.success(`${pet.name} foi removido dos seus pets.`);
+    toast.success(`${pet.name} saiu da sua matilha.`);
   };
 
   return (
@@ -135,11 +136,12 @@ const PetsClient = () => {
             Perfil do tutor
           </p>
           <h1 className="mt-2 font-display text-[38px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[46px]">
-            Meus pets
+            Carteirinha dos pets
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
             Conte sobre cada pet para ajudar os anfitriões a entenderem a
-            rotina, o porte e os cuidados especiais antes da reserva.
+            rotina, o porte e os cuidados especiais antes da reserva. Vale para
+            cães, gatos e pets exóticos.
           </p>
         </div>
         <button
@@ -148,7 +150,7 @@ const PetsClient = () => {
           className="inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-coral px-5 py-3 text-sm font-extrabold text-white transition hover:bg-coral-dark sm:self-auto"
         >
           <LuPlus size={16} strokeWidth={2.6} aria-hidden="true" />
-          Adicionar pet
+          Adicionar à matilha
         </button>
       </div>
 
@@ -205,6 +207,7 @@ const PetsClient = () => {
               >
                 <option value="caes">Cão</option>
                 <option value="gatos">Gato</option>
+                <option value="exoticos">Exótico (ave, roedor, réptil)</option>
               </select>
             </div>
 
@@ -258,7 +261,11 @@ const PetsClient = () => {
                     breed: event.target.value,
                   }))
                 }
-                placeholder="Ex.: SRD, golden, shih tzu"
+                placeholder={
+                  form.species === "exoticos"
+                    ? "Ex.: calopsita, gecko, chinchila"
+                    : "Ex.: SRD, golden, shih tzu"
+                }
                 maxLength={40}
                 className={inputClass}
               />
@@ -328,7 +335,7 @@ const PetsClient = () => {
             <LuPawPrint size={28} aria-hidden="true" />
           </span>
           <h2 className="mt-5 font-display text-[32px] font-semibold tracking-[-0.02em] text-ink">
-            Cadastre o seu primeiro pet
+            Coloque o primeiro pet na matilha
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
             Com o perfil do seu pet, fica mais fácil escolher um anfitrião que
@@ -340,13 +347,24 @@ const PetsClient = () => {
             className="mt-6 inline-flex items-center gap-2 rounded-full bg-coral px-6 py-3 text-sm font-extrabold text-white transition hover:bg-coral-dark"
           >
             <LuPlus size={16} aria-hidden="true" />
-            Adicionar pet
+            Adicionar à matilha
           </button>
         </div>
       ) : (
         <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {pets.map((pet, index) => {
-            const SpeciesIcon = pet.species === "gatos" ? LuCat : LuDog;
+            const SpeciesIcon =
+              pet.species === "gatos"
+                ? LuCat
+                : pet.species === "exoticos"
+                  ? LuBird
+                  : LuDog;
+            const speciesLabel =
+              pet.species === "gatos"
+                ? "Gato"
+                : pet.species === "exoticos"
+                  ? "Exótico"
+                  : "Cão";
 
             return (
               <article
@@ -367,7 +385,7 @@ const PetsClient = () => {
                     </h2>
                     <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-bold text-muted">
                       <SpeciesIcon size={14} aria-hidden="true" />
-                      {pet.species === "gatos" ? "Gato" : "Cão"} ·{" "}
+                      {speciesLabel} ·{" "}
                       {SIZE_LABEL[pet.size]} · {pet.age}
                       {pet.breed ? ` · ${pet.breed}` : ""}
                     </p>
@@ -378,6 +396,31 @@ const PetsClient = () => {
                   {pet.notes ??
                     "Sem observações de rotina. Você pode editar o perfil para contar mais sobre os cuidados."}
                 </p>
+
+                {(() => {
+                  const reports = trips
+                    .filter(
+                      (trip) =>
+                        trip.reportNotes &&
+                        (trip.petIds ?? []).includes(pet.id),
+                    )
+                    .map((trip) => trip.reportNotes as string);
+
+                  if (reports.length === 0) {
+                    return null;
+                  }
+
+                  return (
+                    <div className="mt-3 rounded-2xl bg-sage/50 px-3.5 py-3">
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-moss-dark">
+                        Manual vivo
+                      </p>
+                      <p className="mt-1 text-xs font-semibold leading-relaxed text-moss-dark">
+                        {reports.join(" ")}
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {confirmDelete === pet.id ? (
                   <div className="mt-5 flex items-center justify-end gap-2 border-t border-line pt-4">
@@ -431,14 +474,15 @@ const PetsClient = () => {
             Pronto para encontrar um anfitrião?
           </p>
           <p className="mt-1 text-sm text-muted">
-            Use os filtros de filhotes, idosos e aplicação de medicação na busca.
+            Use os filtros Toca Sênior, Exóticos, Santuário 1x1 e aplicação de
+            medicação na busca.
           </p>
         </div>
         <Link
           href="/#resultados"
           className="inline-flex shrink-0 items-center gap-2 rounded-full border border-ink/15 bg-white px-5 py-3 text-sm font-extrabold text-ink transition hover:border-ink/35"
         >
-          Explorar lugares
+          Explorar tocas
           <LuArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>

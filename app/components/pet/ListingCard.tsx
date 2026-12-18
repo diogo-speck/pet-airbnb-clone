@@ -12,9 +12,11 @@ import {
 
 import {
   SERVICE_META,
+  SPECIALTY_META,
   hostBackgroundCheck,
   hostStarSitter,
   listingHref,
+  listingSpecialties,
   servicePrice,
   type PetListing,
 } from "./data";
@@ -34,6 +36,7 @@ const ListingCard: React.FC<ListingCardProps> = ({ data }) => {
   const price = servicePrice(data, data.service);
   const starSitter = hostStarSitter(data.host);
   const check = hostBackgroundCheck(data.host);
+  const specialties = listingSpecialties(data).slice(0, 2);
 
   const goTo = (direction: 1 | -1) => {
     setIndex((current) => (current + direction + images.length) % images.length);
@@ -154,6 +157,25 @@ const ListingCard: React.FC<ListingCardProps> = ({ data }) => {
         <p className="mt-0.5 truncate text-[13px] text-muted">
           {data.neighborhood}, {data.city} · {data.state}
         </p>
+
+        {specialties.length > 0 && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {specialties.map((specialty) => {
+              const meta = SPECIALTY_META[specialty];
+              const Icon = meta.icon;
+
+              return (
+                <span
+                  key={specialty}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${meta.tone}`}
+                >
+                  <Icon size={11} aria-hidden="true" />
+                  {meta.label}
+                </span>
+              );
+            })}
+          </p>
+        )}
 
         {(starSitter || check === "avancado") && (
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-extrabold text-moss">

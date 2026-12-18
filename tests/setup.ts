@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { createElement } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 
-import { navigationState, resetNavigation, routerMock } from "./helpers/mocks";
+import { navigationState, redirectMock, resetNavigation, routerMock } from "./helpers/mocks";
 
 // --- Next.js primitives ----------------------------------------------------
 
@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => routerMock,
   useSearchParams: () => navigationState.searchParams,
   usePathname: () => navigationState.pathname,
+  redirect: redirectMock,
 }));
 
 vi.mock("next/font/google", () => ({

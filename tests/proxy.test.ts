@@ -1,18 +1,16 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
-
-const withAuth = vi.hoisted(() => vi.fn());
-
-vi.mock("next-auth/middleware", () => ({ default: withAuth }));
+import { describe, expect, it } from "vitest";
 
 describe("proxy", () => {
-  it("delegates to next-auth", async () => {
+  it("lets requests pass through (guest session, no NextAuth gate)", async () => {
     const { proxy } = await import("@/proxy");
 
-    expect(proxy).toBe(withAuth);
+    const response = proxy();
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("only guards the signed-in routes", async () => {
+  it("only matches the legacy signed-in routes", async () => {
     const { config } = await import("@/proxy");
 
     expect(config.matcher).toEqual([

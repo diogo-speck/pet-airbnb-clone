@@ -36,7 +36,7 @@ const SECTIONS: {
       {
         question: "Preciso criar conta?",
         answer:
-          "Nesta demonstração, não. Favoritos, reservas, pets, mensagens e avaliações ficam salvas no localStorage do seu navegador, na chave hospedapet-demo-v1.",
+          "Não para começar: você entra como visitante e já pode explorar, favoritar, reservar e publicar. Ao criar conta com e-mail e senha, favoritos, reservas, pets, mensagens e avaliações passam a ficar salvos na sua conta, no servidor.",
       },
     ],
   },

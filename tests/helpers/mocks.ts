@@ -14,6 +14,10 @@ export const routerMock = {
   prefetch: vi.fn(),
 };
 
+export const redirectMock = vi.fn((url: string) => {
+  throw new Error(`NEXT_REDIRECT:${url}`);
+});
+
 export const navigationState: {
   searchParams: URLSearchParams | null;
   pathname: string | null;

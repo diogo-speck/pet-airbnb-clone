@@ -2,7 +2,8 @@ import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeListing, makeReservation, makeUser } from "../helpers/factories";
+import { makeUser } from "../helpers/factories";
+import { navigationState, redirectMock } from "../helpers/mocks";
 
 const actions = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
@@ -95,26 +96,23 @@ describe("RootLayout", () => {
     expect(metadata).toEqual({
       title: "HospedaPet | Hospedagem pet com cara de casa",
       description:
-        "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Reserve em poucos toques no HospedaPet.",
+        "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Toca Sênior, Território Exótico e Santuário 1x1 no HospedaPet.",
     });
   });
 });
 
 describe("Home", () => {
-  it("passes the search filters to the home client", async () => {
+  it("passes the search filters from the URL to the home client", async () => {
+    navigationState.searchParams = new URLSearchParams({
+      q: "Curitiba",
+      cat: "quintal",
+      pets: "2",
+      start: "2026-12-23",
+      end: "2026-12-26",
+    });
     const Home = (await import("@/app/page")).default;
 
-    render(
-      await Home({
-        searchParams: Promise.resolve({
-          q: "Curitiba",
-          cat: "quintal",
-          pets: "2",
-          start: "2026-12-23",
-          end: "2026-12-26",
-        }),
-      }),
-    );
+    render(<Home />);
 
     expect(screen.getByTestId("home-client")).toHaveAttribute(
       "data-q",
@@ -130,19 +128,16 @@ describe("Home", () => {
   });
 
   it("falls back to defaults for unknown or inverted filters", async () => {
+    navigationState.searchParams = new URLSearchParams({
+      q: "Rio de Janeiro",
+      cat: "spaceship",
+      pets: "abc",
+      start: "2026-12-26",
+      end: "2026-12-23",
+    });
     const Home = (await import("@/app/page")).default;
 
-    render(
-      await Home({
-        searchParams: Promise.resolve({
-          q: ["Rio de Janeiro", "Salvador"],
-          cat: "spaceship",
-          pets: "abc",
-          start: "2026-12-26",
-          end: "2026-12-23",
-        }),
-      }),
-    );
+    render(<Home />);
 
     expect(petUi.homeClient).toHaveBeenCalledWith({
       q: "Rio de Janeiro",
@@ -154,13 +149,10 @@ describe("Home", () => {
   });
 
   it("caps the pet count", async () => {
+    navigationState.searchParams = new URLSearchParams({ pets: "99" });
     const Home = (await import("@/app/page")).default;
 
-    render(
-      await Home({
-        searchParams: Promise.resolve({ pets: "99" }),
-      }),
-    );
+    render(<Home />);
 
     expect(petUi.homeClient).toHaveBeenCalledWith(
       expect.objectContaining({ pets: 6, cat: "todos", q: "" }),
@@ -168,15 +160,10 @@ describe("Home", () => {
   });
 
   it("copes with missing search params", async () => {
+    navigationState.searchParams = new URLSearchParams();
     const Home = (await import("@/app/page")).default;
 
-    render(
-      await Home({
-        searchParams: Promise.resolve(
-          undefined as unknown as Record<string, string | string[] | undefined>,
-        ),
-      }),
-    );
+    render(<Home />);
 
     expect(petUi.homeClient).toHaveBeenCalledWith({
       q: "",
@@ -206,131 +193,28 @@ describe("ErrorState", () => {
       .mockImplementation(() => {});
     const error = new Error("kaboom");
 
-    render(<ErrorState error={error} />);
+    render(<ErrorState error={error} reset={vi.fn()} />);
 
-    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(
+      screen.getByText("Ops, alguém mordeu o cabo da internet."),
+    ).toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledWith(error);
     consoleError.mockRestore();
   });
 });
 
-describe("FavoritesPage", () => {
-  it("nudges the visitor when there are no favorites", async () => {
-    const FavoritesPage = (await import("@/app/favorites/page")).default;
-    actions.getFavoriteListings.mockResolvedValue([]);
+describe("legacy routes", () => {
+  it.each([
+    ["@/app/favorites/page", "/favoritos"],
+    ["@/app/properties/page", "/"],
+    ["@/app/reservations/page", "/reservas"],
+    ["@/app/trips/page", "/reservas"],
+    ["@/app/viagens/page", "/reservas"],
+  ])("%s redirects to %s", async (modulePath, target) => {
+    const Page = (await import(modulePath)).default;
 
-    render(await FavoritesPage());
-
-    expect(screen.getByText("No Favorites found")).toBeInTheDocument();
-  });
-
-  it("lists the favorites", async () => {
-    const FavoritesPage = (await import("@/app/favorites/page")).default;
-    actions.getFavoriteListings.mockResolvedValue([makeListing()]);
-
-    render(await FavoritesPage());
-
-    expect(screen.getByText("Favorites")).toBeInTheDocument();
-    expect(screen.getByAltText("Listing")).toBeInTheDocument();
-  });
-});
-
-describe("PropertiesPage", () => {
-  it("asks an anonymous visitor to sign in", async () => {
-    const PropertiesPage = (await import("@/app/properties/page")).default;
-    actions.getCurrentUser.mockResolvedValue(null);
-    actions.getListings.mockResolvedValue([]);
-
-    render(await PropertiesPage());
-
-    expect(screen.getByText("Unauthenticated User")).toBeInTheDocument();
-  });
-
-  it("nudges a host with no properties", async () => {
-    const PropertiesPage = (await import("@/app/properties/page")).default;
-    actions.getListings.mockResolvedValue([]);
-
-    render(await PropertiesPage());
-
-    expect(screen.getByText("No Properties found")).toBeInTheDocument();
-  });
-
-  it("lists the properties", async () => {
-    const PropertiesPage = (await import("@/app/properties/page")).default;
-    actions.getListings.mockResolvedValue([makeListing()]);
-
-    render(await PropertiesPage());
-
-    expect(screen.getByText("Properties")).toBeInTheDocument();
-    expect(actions.getListings).toHaveBeenCalledWith({ userId: "user-1" });
-  });
-});
-
-describe("ReservationsPage", () => {
-  it("asks an anonymous visitor to sign in", async () => {
-    const ReservationsPage = (await import("@/app/reservations/page")).default;
-    actions.getCurrentUser.mockResolvedValue(null);
-    actions.getReservations.mockResolvedValue([]);
-
-    render(await ReservationsPage());
-
-    expect(screen.getByText("You must be signed in")).toBeInTheDocument();
-  });
-
-  it("nudges a host with no reservations", async () => {
-    const ReservationsPage = (await import("@/app/reservations/page")).default;
-    actions.getReservations.mockResolvedValue([]);
-
-    render(await ReservationsPage());
-
-    expect(screen.getByText("No reservations found")).toBeInTheDocument();
-  });
-
-  it("lists the reservations", async () => {
-    const ReservationsPage = (await import("@/app/reservations/page")).default;
-    actions.getReservations.mockResolvedValue([
-      { ...makeReservation(), listing: makeListing() },
-    ]);
-
-    render(await ReservationsPage());
-
-    expect(screen.getByText("Reservations")).toBeInTheDocument();
-    expect(actions.getReservations).toHaveBeenCalledWith({
-      authorId: "user-1",
-    });
-  });
-});
-
-describe("TripsPage", () => {
-  it("asks an anonymous visitor to sign in", async () => {
-    const TripsPage = (await import("@/app/trips/page")).default;
-    actions.getCurrentUser.mockResolvedValue(null);
-    actions.getReservations.mockResolvedValue([]);
-
-    render(await TripsPage());
-
-    expect(screen.getByText("Unauthenticated User")).toBeInTheDocument();
-  });
-
-  it("nudges a guest with no trips", async () => {
-    const TripsPage = (await import("@/app/trips/page")).default;
-    actions.getReservations.mockResolvedValue([]);
-
-    render(await TripsPage());
-
-    expect(screen.getByText("No Trips found")).toBeInTheDocument();
-  });
-
-  it("lists the trips", async () => {
-    const TripsPage = (await import("@/app/trips/page")).default;
-    actions.getReservations.mockResolvedValue([
-      { ...makeReservation(), listing: makeListing() },
-    ]);
-
-    render(await TripsPage());
-
-    expect(screen.getByText("Trips")).toBeInTheDocument();
-    expect(actions.getReservations).toHaveBeenCalledWith({ userId: "user-1" });
+    expect(() => Page()).toThrow(`NEXT_REDIRECT:${target}`);
+    expect(redirectMock).toHaveBeenCalledWith(target);
   });
 });
 

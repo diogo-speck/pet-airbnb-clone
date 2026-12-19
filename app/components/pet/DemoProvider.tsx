@@ -20,6 +20,8 @@ import type {
   StoredTrip,
   TripMood,
 } from "@/lib/pet-types";
+import { fetchSupabaseCatalog } from "@/lib/supabase-catalog";
+
 import type { DateBlock, PetListing } from "./data";
 import { datesOverlap } from "./format";
 
@@ -162,14 +164,28 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    let serverListings = 0;
+
     try {
       const wire = await api<WireState>("/api/state", { cache: "no-store" });
+      serverListings = wire.listings.length;
       applyWire(wire);
     } catch {
-      // Keep the empty state; the UI shows empty lists.
-    } finally {
-      setReady(true);
+      // Sem servidor (ex.: versão estática): catálogo vem do Supabase
+      // abaixo e o restante segue local.
     }
+
+    if (serverListings === 0) {
+      // Catálogo real do Supabase via chave pública + RLS de leitura.
+      // Se não estiver configurado ou a API falhar, mantém o fallback.
+      const catalog = await fetchSupabaseCatalog().catch(() => null);
+
+      if (catalog && catalog.length > 0) {
+        setState((previous) => ({ ...previous, listings: catalog }));
+      }
+    }
+
+    setReady(true);
   }, [applyWire]);
 
   useEffect(() => {

@@ -26,7 +26,7 @@ const AuthDialog = () => {
   const mode = useAuthModal((state) => state.mode);
   const open = useAuthModal((state) => state.open);
   const close = useAuthModal((state) => state.close);
-  const { refresh } = useDemo();
+  const { refresh, authMode, signIn, signUp } = useDemo();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -74,27 +74,40 @@ const AuthDialog = () => {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        mode === "register" ? "/api/auth/register" : "/api/auth/login",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+      if (authMode === "supabase") {
+        if (mode === "register") {
+          await signUp({
             name: name.trim(),
-            phone: phone.trim(),
+            phone: phone.trim() || undefined,
             email: email.trim(),
             password,
-          }),
-        },
-      );
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data?.error === "string"
-            ? data.error
-            : "Não foi possível continuar.",
+          });
+        } else {
+          await signIn(email.trim(), password);
+        }
+      } else {
+        const response = await fetch(
+          mode === "register" ? "/api/auth/register" : "/api/auth/login",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: name.trim(),
+              phone: phone.trim(),
+              email: email.trim(),
+              password,
+            }),
+          },
         );
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(
+            typeof data?.error === "string"
+              ? data.error
+              : "Não foi possível continuar.",
+          );
+        }
       }
 
       await refresh();

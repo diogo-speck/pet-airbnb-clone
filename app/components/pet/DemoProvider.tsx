@@ -21,6 +21,17 @@ import type {
   TripMood,
 } from "@/lib/pet-types";
 import { fetchSupabaseCatalog } from "@/lib/supabase-catalog";
+import {
+  account,
+  ensureProfile,
+  fetchAccountState,
+  freshSession,
+  signIn as supabaseSignIn,
+  signOut as supabaseSignOut,
+  signUp as supabaseSignUp,
+  supabaseConfig,
+  type SupabaseSession,
+} from "@/lib/supabase-account";
 
 import type { DateBlock, PetListing } from "./data";
 import { datesOverlap } from "./format";
@@ -71,6 +82,9 @@ interface DemoContextValue {
   meetGreets: StoredMeetGreet[];
   userReviews: StoredReview[];
   refresh: () => Promise<void>;
+  authMode: "server" | "supabase" | "local";
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (input: { name: string; phone?: string; email: string; password: string }) => Promise<void>;
   logout: () => Promise<void>;
   isFavorite: (listingId: string) => boolean;
   toggleFavorite: (listingId: string) => boolean;
@@ -122,7 +136,217 @@ function newId(prefix: string) {
   return `${prefix}-${random}`;
 }
 
+type AuthMode = "server" | "supabase" | "local";
+const runtime: {
+  mode: AuthMode;
+  session: SupabaseSession | null;
+  state: DemoState;
+} = { mode: "local", session: null, state: EMPTY_STATE };
+
+const LOCAL_KEY = "hospedapet-demo-v1";
+const LEGACY_LOCAL_KEY = "colo-demo-v1";
+
+interface LocalSnapshot {
+  favorites: string[];
+  trips: StoredTrip[];
+  ownListings: PetListing[];
+  pets: StoredPet[];
+  conversations: StoredConversation[];
+  meetGreets: StoredMeetGreet[];
+  userReviews: StoredReview[];
+}
+
+function loadLocal(): LocalSnapshot | null {
+  try {
+    const raw =
+      window.localStorage.getItem(LOCAL_KEY) ??
+      window.localStorage.getItem(LEGACY_LOCAL_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const source = (parsed.state as Record<string, unknown>) ?? parsed;
+    const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+    return {
+      favorites: arr<string>(source.favorites),
+      trips: arr<StoredTrip>(source.trips),
+      ownListings: arr<PetListing>(
+        (source as { ownListings?: unknown }).ownListings ??
+          (source as { listings?: unknown }).listings,
+      ),
+      pets: arr<StoredPet>(source.pets),
+      conversations: arr<StoredConversation>(source.conversations),
+      meetGreets: arr<StoredMeetGreet>(source.meetGreets),
+      userReviews: arr<StoredReview>(source.userReviews),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveLocal(snapshot: LocalSnapshot | null) {
+  try {
+    if (snapshot) {
+      window.localStorage.setItem(LOCAL_KEY, JSON.stringify(snapshot));
+    } else {
+      window.localStorage.removeItem(LOCAL_KEY);
+      window.localStorage.removeItem(LEGACY_LOCAL_KEY);
+    }
+  } catch {
+    // Sem armazenamento: segue em memória.
+  }
+}
+
+async function supabaseApi<T>(path: string, init?: RequestInit): Promise<T> {
+  const session = runtime.session;
+  if (!session) {
+    throw new Error("Entre na sua conta para salvar no banco.");
+  }
+  const method = init?.method ?? "GET";
+  const body = init?.body ? JSON.parse(String(init.body)) : {};
+  const seg = path.split("/").filter(Boolean); // ["api", resource, id?]
+  const resource = seg[1];
+  const id = seg[2] ? decodeURIComponent(seg[2]) : "";
+
+  if (resource === "favorites") {
+    // O estado otimista já foi aplicado: presente = favoritar.
+    const on = runtime.state.favorites.includes(body.listingId);
+    await account.setFavorite(session, body.listingId, on);
+    const fresh = await fetchAccountState(session);
+    return { favorites: fresh.favorites } as T;
+  }
+  if (resource === "trips" && method === "POST") {
+    return { trip: await account.addTrip(session, body) } as T;
+  }
+  if (resource === "trips" && method === "DELETE") {
+    await account.cancelTrip(session, id);
+    return {} as T;
+  }
+  if (resource === "trips" && method === "PATCH") {
+    const trip = runtime.state.trips.find((t) => t.id === id);
+    if (!trip) throw new Error("Reserva não encontrada.");
+    if (body.action === "failover") {
+      if (!trip.backupListingId) throw new Error("Sem Plano B nesta reserva.");
+      return {
+        trip: await account.patchTrip(session, id, {
+          listingId: trip.backupListingId,
+          failoverAt: new Date().toISOString(),
+        }),
+      } as T;
+    }
+    if (body.action === "report") {
+      return {
+        trip: await account.patchTrip(session, id, {
+          reportNotes: body.reportNotes,
+        }),
+      } as T;
+    }
+    if (body.action === "checkin") {
+      const checkins = [
+        ...(trip.checkins ?? []),
+        {
+          id: newId("checkin"),
+          date: new Date().toISOString(),
+          water: Boolean(body.water),
+          food: Boolean(body.food),
+          mood: body.mood,
+          note: body.note,
+        },
+      ];
+      return { trip: await account.patchTrip(session, id, { checkins }) } as T;
+    }
+  }
+  if (resource === "spaces") {
+    await account.addListing(session, body);
+    return { listing: body } as T;
+  }
+  if (resource === "pets" && method === "POST") {
+    await account.addPet(session, body);
+    return { pet: body } as T;
+  }
+  if (resource === "pets" && method === "PATCH") {
+    await account.updatePet(session, id, body);
+    return {} as T;
+  }
+  if (resource === "pets" && method === "DELETE") {
+    await account.removePet(session, id);
+    return {} as T;
+  }
+  if (resource === "conversations" && method === "POST" && !id) {
+    const conversationId = await account.ensureConversation(
+      session,
+      body.listingId,
+    );
+    const fresh = await fetchAccountState(session);
+    return {
+      conversationId,
+      conversation: fresh.conversations.find((c) => c.id === conversationId),
+    } as T;
+  }
+  if (resource === "conversations" && method === "POST" && id) {
+    if (body.action === "send") {
+      await account.sendMessage(session, id, body.text);
+    } else if (body.action === "read") {
+      await account.markConversationRead(session, id);
+    } else if (body.action === "block") {
+      const current = runtime.state.conversations.find((c) => c.id === id);
+      await account.setConversationBlocked(session, id, !current?.blocked);
+    }
+    const fresh = await fetchAccountState(session);
+    return {
+      conversation: fresh.conversations.find((c) => c.id === id),
+    } as T;
+  }
+  if (resource === "meet-greets" && method === "POST") {
+    await account.scheduleMeetGreet(session, body);
+    return { meetGreet: body } as T;
+  }
+  if (resource === "meet-greets" && method === "DELETE") {
+    await account.cancelMeetGreet(session, id);
+    return {} as T;
+  }
+  if (resource === "reviews") {
+    await account.addReview(session, body);
+    const listing = runtime.state.listings.find((l) => l.id === body.listingId);
+    return {
+      review: body,
+      listing: {
+        id: body.listingId,
+        rating: listing?.rating ?? body.rating,
+        reviewCount: (listing?.reviewCount ?? 0) + 1,
+      },
+    } as T;
+  }
+  throw new Error("Ação não disponível nesta versão.");
+}
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (runtime.mode === "supabase") {
+    return supabaseApi<T>(path, init);
+  }
+  if (runtime.mode === "local" && path !== "/api/state") {
+    // Visitante sem conta: devolve o eco do estado otimista; o provider
+    // persiste no navegador e migra para a conta ao entrar.
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    const resource = path.split("/").filter(Boolean)[1];
+    if (resource === "favorites")
+      return { favorites: runtime.state.favorites } as T;
+    if (resource === "trips") return { trip: body } as T;
+    if (resource === "spaces") return { listing: body } as T;
+    if (resource === "pets") return { pet: body } as T;
+    if (resource === "meet-greets") return { meetGreet: body } as T;
+    if (resource === "reviews")
+      return {
+        review: body,
+        listing: { id: body.listingId, rating: body.rating, reviewCount: 0 },
+      } as T;
+    if (resource === "conversations") {
+      const id = path.split("/").filter(Boolean)[2] ?? body.id;
+      return {
+        conversationId: id,
+        conversation: runtime.state.conversations.find((c) => c.id === id),
+      } as T;
+    }
+    return {} as T;
+  }
   const response = await fetch(path, {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
@@ -144,6 +368,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<DemoState>(EMPTY_STATE);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
+  const [authMode, setAuthMode] = useState<"server" | "supabase" | "local">("local");
 
   const applyWire = useCallback((wire: WireState) => {
     setUser(wire.user);
@@ -163,42 +388,206 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const setMode = useCallback((mode: AuthMode) => {
+    runtime.mode = mode;
+    setAuthMode(mode);
+  }, []);
+
+  const applyAccount = useCallback(
+    async (session: SupabaseSession, catalog: PetListing[]) => {
+      const [profile, accountState] = await Promise.all([
+        ensureProfile(session),
+        fetchAccountState(session),
+      ]);
+      setUser(profile);
+      setState({
+        favorites: accountState.favorites,
+        trips: accountState.trips,
+        listings: catalog,
+        blocks: accountState.blocks.map((block) => ({
+          listingId: block.listingId,
+          startDate: new Date(block.startDate),
+          endDate: new Date(block.endDate),
+        })),
+        pets: accountState.pets,
+        conversations: accountState.conversations,
+        meetGreets: accountState.meetGreets,
+        userReviews: accountState.userReviews,
+      });
+    },
+    [],
+  );
+
   const refresh = useCallback(async () => {
-    let serverListings = 0;
-
+    // 1) Servidor próprio (dev/produção com Prisma): caminho original.
     try {
-      const wire = await api<WireState>("/api/state", { cache: "no-store" });
-      serverListings = wire.listings.length;
-      applyWire(wire);
-    } catch {
-      // Sem servidor (ex.: versão estática): catálogo vem do Supabase
-      // abaixo e o restante segue local.
-    }
-
-    if (serverListings === 0) {
-      // Catálogo real do Supabase via chave pública + RLS de leitura.
-      // Se não estiver configurado ou a API falhar, mantém o fallback.
-      const catalog = await fetchSupabaseCatalog().catch(() => null);
-
-      if (catalog && catalog.length > 0) {
-        setState((previous) => ({ ...previous, listings: catalog }));
+      const response = await fetch("/api/state", { cache: "no-store" });
+      if (response.ok) {
+        const wire = (await response.json()) as WireState;
+        if (wire.listings.length > 0) {
+          setMode("server");
+          runtime.session = null;
+          applyWire(wire);
+          setReady(true);
+          return;
+        }
       }
+    } catch {
+      // Sem servidor: segue para Supabase/local abaixo.
     }
 
+    const catalog = (await fetchSupabaseCatalog().catch(() => null)) ?? [];
+
+    // 2) Supabase configurado: catálogo do banco + conta/escrita reais.
+    if (supabaseConfig()) {
+      setMode("supabase");
+      const session = await freshSession();
+      runtime.session = session;
+      if (session) {
+        try {
+          await applyAccount(session, catalog);
+          setReady(true);
+          return;
+        } catch {
+          runtime.session = null;
+        }
+      }
+      // Visitante: catálogo do banco, dados dele no navegador.
+      const local = loadLocal();
+      setUser(null);
+      setState({
+        favorites: local?.favorites ?? [],
+        trips: local?.trips ?? [],
+        listings: [
+          ...(local?.ownListings ?? []).filter(
+            (own) => !catalog.some((item) => item.id === own.id),
+          ),
+          ...catalog,
+        ],
+        blocks: [],
+        pets: local?.pets ?? [],
+        conversations: local?.conversations ?? [],
+        meetGreets: local?.meetGreets ?? [],
+        userReviews: local?.userReviews ?? [],
+      });
+      setReady(true);
+      return;
+    }
+
+    // 3) Sem servidor e sem Supabase: demo local.
+    setMode("local");
+    const local = loadLocal();
+    setUser(null);
+    setState({
+      favorites: local?.favorites ?? [],
+      trips: local?.trips ?? [],
+      listings: local?.ownListings ?? [],
+      blocks: [],
+      pets: local?.pets ?? [],
+      conversations: local?.conversations ?? [],
+      meetGreets: local?.meetGreets ?? [],
+      userReviews: local?.userReviews ?? [],
+    });
     setReady(true);
-  }, [applyWire]);
+  }, [applyAccount, applyWire, setMode]);
 
   useEffect(() => {
-    // Loads the account state from the server after mount.
+    // Carrega o estado da conta após montar.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
   }, [refresh]);
 
+  // Mantém o runtime e a persistência local em sincronia.
+  useEffect(() => {
+    runtime.state = state;
+    if (!ready || runtime.session) return;
+    if (runtime.mode === "server") return;
+    saveLocal({
+      favorites: state.favorites,
+      trips: state.trips,
+      ownListings: state.listings.filter((listing) =>
+        listing.id.startsWith("meu-espaco-"),
+      ),
+      pets: state.pets,
+      conversations: state.conversations,
+      meetGreets: state.meetGreets,
+      userReviews: state.userReviews,
+    });
+  }, [ready, state]);
+
+  const migrateLocal = useCallback(async (session: SupabaseSession) => {
+    const local = loadLocal();
+    if (!local) return;
+    const catalogIds = new Set(runtime.state.listings.map((l) => l.id));
+    const ignore = () => undefined;
+    for (const listing of local.ownListings) {
+      if (!catalogIds.has(listing.id)) {
+        await account.addListing(session, listing).catch(ignore);
+      }
+    }
+    for (const pet of local.pets) await account.addPet(session, pet).catch(ignore);
+    for (const listingId of local.favorites) {
+      await account.setFavorite(session, listingId, true).catch(ignore);
+    }
+    for (const trip of local.trips) await account.addTrip(session, trip).catch(ignore);
+    for (const meetGreet of local.meetGreets) {
+      await account.scheduleMeetGreet(session, meetGreet).catch(ignore);
+    }
+    for (const review of local.userReviews) {
+      await account.addReview(session, review).catch(ignore);
+    }
+    for (const conversation of local.conversations) {
+      const id = await account
+        .ensureConversation(session, conversation.listingId)
+        .catch(() => null);
+      if (!id) continue;
+      for (const message of conversation.messages) {
+        if (message.from === "tutor") {
+          await account.sendMessage(session, id, message.text).catch(ignore);
+        }
+      }
+    }
+    saveLocal(null);
+  }, []);
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const session = await supabaseSignIn(email, password);
+      runtime.session = session;
+      await ensureProfile(session);
+      await migrateLocal(session);
+      await refresh();
+    },
+    [migrateLocal, refresh],
+  );
+
+  const signUp = useCallback(
+    async (input: {
+      name: string;
+      phone?: string;
+      email: string;
+      password: string;
+    }) => {
+      const session = await supabaseSignUp(input.email, input.password);
+      runtime.session = session;
+      await ensureProfile(session, input.name, input.phone);
+      await migrateLocal(session);
+      await refresh();
+    },
+    [migrateLocal, refresh],
+  );
+
   const logout = useCallback(async () => {
+    if (runtime.mode === "supabase") {
+      await supabaseSignOut(runtime.session);
+      runtime.session = null;
+      await refresh();
+      return;
+    }
     try {
-      await api("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", { method: "POST" });
     } catch {
-      // Even if the request fails, reload the state below.
+      // Mesmo se falhar, recarrega o estado abaixo.
     }
     await refresh();
   }, [refresh]);
@@ -764,6 +1153,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       meetGreets: state.meetGreets,
       userReviews: state.userReviews,
       refresh,
+      authMode,
+      signIn,
+      signUp,
       logout,
       isFavorite,
       toggleFavorite,
@@ -797,6 +1189,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       allListings,
       blocks,
       refresh,
+      authMode,
+      signIn,
+      signUp,
       logout,
       isFavorite,
       toggleFavorite,

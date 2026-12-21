@@ -1,0 +1,256 @@
+import type {
+  ExoticSpeciesId,
+  Host,
+  PetListing,
+  PetSizeId,
+  ServiceId,
+  SpeciesId,
+  SpecialtyId,
+} from "@/app/components/pet/data";
+
+/**
+ * Catálogo público lido direto do Supabase (API REST/PostgREST) com a
+ * chave anon/publishable — pública por desenho, protegida por RLS de
+ * leitura apenas nas tabelas de catálogo (Listing, Review do seed e
+ * colunas públicas dos anfitriões). Nunca use a chave service_role
+ * aqui: ela ignora o RLS e não pode ir para o navegador.
+ *
+ * Configuração (build público):
+ *   NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
+ *   NEXT_PUBLIC_SUPABASE_ANON_KEY=<chave anon/publishable>
+ *
+ * Sem configuração ou com a API fora do ar, retorna null e quem chama
+ * mantém os dados locais/servidor como fallback. Escrita do usuário
+ * (reserva, favorito, pet, mensagem) não passa por aqui.
+ */
+
+export interface SupabaseCatalogConfig {
+  url: string;
+  anonKey: string;
+}
+
+export function supabaseCatalogConfig(
+  env: Record<string, string | undefined> = process.env,
+): SupabaseCatalogConfig | null {
+  const url = env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!url || !anonKey) {
+    return null;
+  }
+
+  return { url, anonKey };
+}
+
+type Json = string | null | undefined;
+
+function parseJson<T>(value: Json, fallback: T): T {
+  if (!value) {
+    return fallback;
+  }
+
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export interface SupabaseHostRow {
+  id: string;
+  name: string;
+  image: string | null;
+  bio: string | null;
+  since: number | null;
+  superhost: boolean;
+  responseTime: string | null;
+  backgroundCheck: string | null;
+  repeatClientsPct: number | null;
+  responseRate: number | null;
+  createdAt: string;
+}
+
+export interface SupabaseReviewRow {
+  id: string;
+  author: string;
+  pet: string;
+  rating: number;
+  date: string;
+  text: string;
+  userId: string | null;
+}
+
+export interface SupabaseListingRow {
+  id: string;
+  title: string;
+  description: string;
+  city: string;
+  state: string;
+  neighborhood: string;
+  service: string;
+  services: string;
+  price: number;
+  priceUnit: string;
+  serviceRates: string | null;
+  rating: number;
+  reviewCount: number;
+  isNew: boolean;
+  images: string;
+  capacity: number;
+  species: string;
+  petSizes: string;
+  onlyCats: boolean;
+  yard: boolean;
+  amenities: string;
+  typicalDay: string | null;
+  experience: string | null;
+  acceptsPuppies: boolean;
+  acceptsSeniors: boolean;
+  offersMedication: boolean;
+  specialties: string;
+  exoticSpecies: string;
+  accessible: boolean;
+  nonSlip: boolean;
+  ramps: boolean;
+  nightLight: boolean;
+  insulinSupport: boolean;
+  catification: boolean;
+  highWalls: boolean;
+  quietSpace: boolean;
+  offPeakWalks: boolean;
+  terrariumPower: boolean;
+  humidityControl: boolean;
+  liveFood: boolean;
+  vetStudent: boolean;
+  exclusiveOnly: boolean;
+  host: SupabaseHostRow | null;
+  reviews: SupabaseReviewRow[] | null;
+}
+
+/** Mesmo mapeamento de `toListing` (lib/serializers.ts), sem Prisma. */
+export function toPetListing(row: SupabaseListingRow): PetListing {
+  const hostRow = row.host;
+  const host: Host = {
+    name: hostRow?.name ?? "Anfitrião HospedaPet",
+    avatar: hostRow?.image ?? "/images/avatars/voce.jpg",
+    since:
+      hostRow?.since ??
+      (hostRow ? new Date(hostRow.createdAt).getFullYear() : 2024),
+    superhost: Boolean(hostRow?.superhost),
+    bio: hostRow?.bio ?? "Anfitrião no HospedaPet.",
+    responseTime: hostRow?.responseTime ?? "Responde em até 1 hora",
+    backgroundCheck:
+      hostRow?.backgroundCheck === "avancado"
+        ? "avancado"
+        : hostRow?.backgroundCheck === "basico"
+          ? "basico"
+          : undefined,
+    repeatClientsPct: hostRow?.repeatClientsPct ?? undefined,
+    responseRate: hostRow?.responseRate ?? undefined,
+  };
+
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    city: row.city,
+    state: row.state,
+    neighborhood: row.neighborhood,
+    service: row.service as ServiceId,
+    services: parseJson<ServiceId[]>(row.services, []),
+    price: row.price,
+    priceUnit: row.priceUnit,
+    serviceRates: parseJson<Partial<Record<ServiceId, number>> | undefined>(
+      row.serviceRates,
+      undefined,
+    ),
+    rating: row.rating,
+    reviewCount: row.reviewCount,
+    isNew: row.isNew || undefined,
+    images: parseJson<string[]>(row.images, []),
+    capacity: row.capacity,
+    species: parseJson<SpeciesId[]>(row.species, []),
+    petSizes: parseJson<PetSizeId[]>(row.petSizes, []),
+    onlyCats: row.onlyCats,
+    yard: row.yard,
+    amenities: parseJson<string[]>(row.amenities, []),
+    host,
+    reviews: (row.reviews ?? [])
+      .filter((review) => review.userId === null)
+      .map((review) => ({
+        id: review.id,
+        author: review.author,
+        pet: review.pet,
+        rating: review.rating,
+        date: review.date,
+        text: review.text,
+      })),
+    typicalDay: row.typicalDay ?? undefined,
+    experience: row.experience ?? undefined,
+    acceptsPuppies: row.acceptsPuppies || undefined,
+    acceptsSeniors: row.acceptsSeniors || undefined,
+    offersMedication: row.offersMedication || undefined,
+    specialties: parseJson<SpecialtyId[]>(row.specialties, []),
+    exoticSpecies: parseJson<ExoticSpeciesId[]>(row.exoticSpecies, []),
+    accessible: row.accessible || undefined,
+    nonSlip: row.nonSlip || undefined,
+    ramps: row.ramps || undefined,
+    nightLight: row.nightLight || undefined,
+    insulinSupport: row.insulinSupport || undefined,
+    catification: row.catification || undefined,
+    highWalls: row.highWalls || undefined,
+    quietSpace: row.quietSpace || undefined,
+    offPeakWalks: row.offPeakWalks || undefined,
+    terrariumPower: row.terrariumPower || undefined,
+    humidityControl: row.humidityControl || undefined,
+    liveFood: row.liveFood || undefined,
+    vetStudent: row.vetStudent || undefined,
+    exclusiveOnly: row.exclusiveOnly || undefined,
+  };
+}
+
+const HOST_COLUMNS =
+  "id,name,image,bio,since,superhost,responseTime,backgroundCheck,repeatClientsPct,responseRate,createdAt";
+const REVIEW_COLUMNS = "id,author,pet,rating,date,text,userId";
+
+/**
+ * Busca o catálogo no Supabase. Retorna null quando não configurado,
+ * quando a API falha ou quando vem vazio — o chamador usa o fallback.
+ */
+export async function fetchSupabaseCatalog(
+  config: SupabaseCatalogConfig | null = supabaseCatalogConfig(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<PetListing[] | null> {
+  if (!config) {
+    return null;
+  }
+
+  const select =
+    `*,host:User(${HOST_COLUMNS}),reviews:Review(${REVIEW_COLUMNS})`;
+  const url =
+    `${config.url}/rest/v1/Listing?select=${encodeURIComponent(select)}` +
+    "&order=createdAt.asc";
+
+  try {
+    const response = await fetchImpl(url, {
+      headers: {
+        apikey: config.anonKey,
+        Authorization: `Bearer ${config.anonKey}`,
+      },
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const rows = (await response.json()) as SupabaseListingRow[];
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return null;
+    }
+
+    return rows.map(toPetListing);
+  } catch {
+    return null;
+  }
+}

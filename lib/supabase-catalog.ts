@@ -21,7 +21,7 @@ import type {
  *
  * Sem configuração ou com a API fora do ar, retorna null e quem chama
  * mantém os dados locais/servidor como fallback. Escrita do usuário
- * (reserva, favorito, pet, mensagem) não passa por aqui.
+ * A escrita do usuário fica em lib/supabase-account.ts.
  */
 
 export interface SupabaseCatalogConfig {
@@ -175,9 +175,7 @@ export function toPetListing(row: SupabaseListingRow): PetListing {
     yard: row.yard,
     amenities: parseJson<string[]>(row.amenities, []),
     host,
-    reviews: (row.reviews ?? [])
-      .filter((review) => review.userId === null)
-      .map((review) => ({
+    reviews: (row.reviews ?? []).map((review) => ({
         id: review.id,
         author: review.author,
         pet: review.pet,

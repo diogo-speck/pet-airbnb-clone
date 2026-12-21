@@ -114,8 +114,8 @@ describe("toPetListing", () => {
     expect(listing.host.backgroundCheck).toBe("avancado");
     expect(listing.acceptsPuppies).toBe(true);
     expect(listing.acceptsSeniors).toBeUndefined();
-    // Só avaliações do seed entram no catálogo público.
-    expect(listing.reviews.map((review) => review.id)).toEqual(["rev-1"]);
+    // Avaliações são públicas: seed e usuários aparecem no catálogo.
+    expect(listing.reviews.map((review) => review.id)).toEqual(["rev-1", "rev-2"]);
   });
 });
 

@@ -1,0 +1,586 @@
+import type { PetListing } from "@/app/components/pet/data";
+import type {
+  SessionUser,
+  StoredConversation,
+  StoredMeetGreet,
+  StoredPet,
+  StoredReview,
+  StoredTrip,
+} from "@/lib/pet-types";
+import {
+  supabaseCatalogConfig,
+  type SupabaseCatalogConfig,
+} from "@/lib/supabase-catalog";
+
+/**
+ * Login e escrita real no Supabase, direto do navegador:
+ * - Auth (e-mail + senha) pela API pública do Supabase Auth;
+ * - dados pela API REST (PostgREST) com o JWT do usuário, protegidos
+ *   por RLS por dono (docs/supabase-auth-rls.sql).
+ * A chave anon/publishable é pública por desenho. Nunca use a
+ * service_role nem a senha do banco aqui.
+ */
+
+export interface SupabaseSession {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  userId: string;
+  email: string | null;
+}
+
+const SESSION_KEY = "hospedapet-supabase-session";
+
+export function supabaseConfig(): SupabaseCatalogConfig | null {
+  return supabaseCatalogConfig({
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY:
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
+}
+
+function requireConfig(): SupabaseCatalogConfig {
+  const config = supabaseConfig();
+  if (!config) {
+    throw new Error("Supabase não configurado nesta versão.");
+  }
+  return config;
+}
+
+export function loadSession(): SupabaseSession | null {
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SupabaseSession;
+    return parsed.accessToken && parsed.refreshToken ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(session: SupabaseSession | null) {
+  try {
+    if (session) {
+      window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } else {
+      window.localStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // Sem armazenamento: a sessão vive só nesta visita.
+  }
+}
+
+interface AuthResponse {
+  access_token?: string;
+  refresh_token?: string;
+  expires_at?: number;
+  expires_in?: number;
+  user?: { id: string; email?: string };
+  msg?: string;
+  message?: string;
+  error_description?: string;
+}
+
+function toSession(data: AuthResponse): SupabaseSession {
+  if (!data.access_token || !data.refresh_token || !data.user) {
+    throw new Error(
+      "Conta criada. Confirme o e-mail para entrar pela primeira vez.",
+    );
+  }
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt:
+      data.expires_at ??
+      Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600),
+    userId: data.user.id,
+    email: data.user.email ?? null,
+  };
+}
+
+async function authRequest(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<AuthResponse> {
+  const config = requireConfig();
+  const response = await fetch(`${config.url}/auth/v1/${path}`, {
+    method: "POST",
+    headers: {
+      apikey: config.anonKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => ({}))) as AuthResponse;
+  if (!response.ok) {
+    const raw = data.msg ?? data.message ?? data.error_description ?? "";
+    throw new Error(translateAuthError(raw));
+  }
+  return data;
+}
+
+export function translateAuthError(raw: string): string {
+  const text = raw.toLowerCase();
+  if (text.includes("already registered") || text.includes("already exists")) {
+    return "Este e-mail já tem conta. Tente entrar.";
+  }
+  if (text.includes("invalid login credentials")) {
+    return "E-mail ou senha incorretos.";
+  }
+  if (text.includes("email not confirmed")) {
+    return "Confirme o e-mail para entrar pela primeira vez.";
+  }
+  if (text.includes("password")) {
+    return "A senha precisa ter pelo menos 8 caracteres.";
+  }
+  if (text.includes("rate limit") || text.includes("too many")) {
+    return "Muitas tentativas. Aguarde um pouco e tente de novo.";
+  }
+  return raw || "Não foi possível continuar.";
+}
+
+export async function signUp(
+  email: string,
+  password: string,
+): Promise<SupabaseSession> {
+  const session = toSession(
+    await authRequest("signup", { email, password }),
+  );
+  saveSession(session);
+  return session;
+}
+
+export async function signIn(
+  email: string,
+  password: string,
+): Promise<SupabaseSession> {
+  const session = toSession(
+    await authRequest("token?grant_type=password", { email, password }),
+  );
+  saveSession(session);
+  return session;
+}
+
+export async function signOut(session: SupabaseSession | null) {
+  saveSession(null);
+  if (!session) return;
+  const config = supabaseConfig();
+  if (!config) return;
+  await fetch(`${config.url}/auth/v1/logout`, {
+    method: "POST",
+    headers: {
+      apikey: config.anonKey,
+      Authorization: `Bearer ${session.accessToken}`,
+    },
+  }).catch(() => undefined);
+}
+
+/** Devolve uma sessão válida, renovando o token se estiver vencendo. */
+export async function freshSession(): Promise<SupabaseSession | null> {
+  const session = loadSession();
+  if (!session) return null;
+  if (session.expiresAt > Math.floor(Date.now() / 1000) + 60) {
+    return session;
+  }
+  try {
+    const renewed = toSession(
+      await authRequest("token?grant_type=refresh_token", {
+        refresh_token: session.refreshToken,
+      }),
+    );
+    saveSession(renewed);
+    return renewed;
+  } catch {
+    saveSession(null);
+    return null;
+  }
+}
+
+async function rest<T>(
+  session: SupabaseSession,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const config = requireConfig();
+  const response = await fetch(`${config.url}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: config.anonKey,
+      Authorization: `Bearer ${session.accessToken}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+      ...(init.headers ?? {}),
+    },
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message =
+      (data as { message?: string } | null)?.message ??
+      "Não foi possível salvar no banco.";
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+const eq = (value: string) => encodeURIComponent(value);
+
+export async function ensureProfile(
+  session: SupabaseSession,
+  name?: string,
+  phone?: string,
+): Promise<SessionUser> {
+  return rest<SessionUser>(session, "rpc/ensure_my_profile", {
+    method: "POST",
+    body: JSON.stringify({ p_name: name ?? null, p_phone: phone ?? null }),
+  });
+}
+
+export interface AccountState {
+  favorites: string[];
+  trips: StoredTrip[];
+  pets: StoredPet[];
+  conversations: StoredConversation[];
+  meetGreets: StoredMeetGreet[];
+  userReviews: StoredReview[];
+  blocks: { listingId: string; startDate: string; endDate: string }[];
+}
+
+type Row = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const num = (v: unknown) => (typeof v === "number" ? v : 0);
+const parseJson = <T,>(v: unknown): T | undefined => {
+  if (typeof v !== "string" || !v) return undefined;
+  try {
+    return JSON.parse(v) as T;
+  } catch {
+    return undefined;
+  }
+};
+
+export function rowToTrip(row: Row): StoredTrip {
+  return {
+    id: str(row.id),
+    listingId: str(row.listingId),
+    startDate: str(row.startDate),
+    endDate: str(row.endDate),
+    totalPrice: num(row.totalPrice),
+    pets: num(row.pets) || 1,
+    nights: num(row.nights) || 1,
+    createdAt: str(row.createdAt),
+    service: (row.service as StoredTrip["service"]) ?? undefined,
+    payment:
+      row.payment === "cartao" || row.payment === "pix"
+        ? row.payment
+        : undefined,
+    petIds: parseJson<string[]>(row.petIds),
+    careNotes: (row.careNotes as string) ?? undefined,
+    backupListingId: (row.backupListingId as string) ?? undefined,
+    failoverAt: (row.failoverAt as string) ?? undefined,
+    shareToken: (row.shareToken as string) ?? undefined,
+    reportNotes: (row.reportNotes as string) ?? undefined,
+    checkins: parseJson<StoredTrip["checkins"]>(row.checkins),
+  };
+}
+
+export async function fetchAccountState(
+  session: SupabaseSession,
+): Promise<AccountState> {
+  const uid = session.userId;
+  const [favorites, trips, pets, conversations, meetGreets, reviews, blocks] =
+    await Promise.all([
+      rest<Row[]>(session, `Favorite?select=listingId&userId=eq.${eq(uid)}&order=createdAt.desc`),
+      rest<Row[]>(session, `Reservation?select=*&userId=eq.${eq(uid)}&order=createdAt.desc`),
+      rest<Row[]>(session, `Pet?select=*&userId=eq.${eq(uid)}&order=createdAt.asc`),
+      rest<Row[]>(
+        session,
+        `Conversation?select=*,messages:Message(*)&or=(tutorId.eq.${eq(uid)},hostId.eq.${eq(uid)})&order=updatedAt.desc`,
+      ),
+      rest<Row[]>(session, `MeetGreet?select=*&userId=eq.${eq(uid)}&order=createdAt.desc`),
+      rest<Row[]>(session, `Review?select=*&userId=eq.${eq(uid)}&order=createdAt.desc`),
+      rest<AccountState["blocks"]>(session, "rpc/reservation_blocks", {
+        method: "POST",
+        body: "{}",
+      }).catch(() => []),
+    ]);
+
+  return {
+    favorites: favorites.map((row) => str(row.listingId)),
+    trips: trips.map(rowToTrip),
+    pets: pets.map((row) => ({
+      id: str(row.id),
+      name: str(row.name),
+      species: row.species as StoredPet["species"],
+      size: row.size as StoredPet["size"],
+      age: str(row.age),
+      breed: (row.breed as string) ?? undefined,
+      notes: (row.notes as string) ?? undefined,
+    })),
+    conversations: conversations.map((row) => {
+      const messages = ((row.messages as Row[]) ?? [])
+        .slice()
+        .sort((a, b) => str(a.createdAt).localeCompare(str(b.createdAt)));
+      return {
+        id: str(row.id),
+        listingId: str(row.listingId),
+        hostName: str(row.hostName),
+        blocked: Boolean(row.blocked),
+        unread: messages.filter(
+          (m) => m.senderId !== uid && !m.readAt,
+        ).length,
+        messages: messages.map((m) => ({
+          id: str(m.id),
+          from: m.senderId === uid ? ("tutor" as const) : ("host" as const),
+          text: str(m.text),
+          at: str(m.createdAt),
+        })),
+      };
+    }),
+    meetGreets: meetGreets.map((row) => ({
+      id: str(row.id),
+      listingId: str(row.listingId),
+      date: str(row.date),
+      time: str(row.time),
+      note: str(row.note),
+      status: row.status as StoredMeetGreet["status"],
+      createdAt: str(row.createdAt),
+    })),
+    userReviews: reviews.map((row) => ({
+      id: str(row.id),
+      listingId: str(row.listingId),
+      author: str(row.author),
+      pet: str(row.pet),
+      rating: num(row.rating),
+      date: str(row.date),
+      text: str(row.text),
+      createdAt: str(row.createdAt),
+    })),
+    blocks,
+  };
+}
+
+export const account = {
+  async setFavorite(session: SupabaseSession, listingId: string, on: boolean) {
+    if (on) {
+      await rest(session, "Favorite?on_conflict=userId,listingId", {
+        method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+        body: JSON.stringify({
+          id: `fav-${crypto.randomUUID()}`,
+          userId: session.userId,
+          listingId,
+        }),
+      });
+    } else {
+      await rest(
+        session,
+        `Favorite?userId=eq.${eq(session.userId)}&listingId=eq.${eq(listingId)}`,
+        { method: "DELETE", headers: { Prefer: "return=minimal" } },
+      );
+    }
+  },
+
+  async addTrip(session: SupabaseSession, trip: StoredTrip) {
+    const rows = await rest<Row[]>(session, "Reservation", {
+      method: "POST",
+      body: JSON.stringify({
+        id: trip.id,
+        userId: session.userId,
+        listingId: trip.listingId,
+        service: trip.service ?? null,
+        startDate: trip.startDate,
+        endDate: trip.endDate,
+        totalPrice: trip.totalPrice,
+        pets: trip.pets,
+        nights: trip.nights,
+        payment: trip.payment ?? null,
+        petIds: trip.petIds ? JSON.stringify(trip.petIds) : null,
+        careNotes: trip.careNotes ?? null,
+        backupListingId: trip.backupListingId ?? null,
+        shareToken: trip.shareToken ?? null,
+      }),
+    });
+    return rowToTrip(rows[0]);
+  },
+
+  async patchTrip(
+    session: SupabaseSession,
+    tripId: string,
+    patch: Partial<StoredTrip>,
+  ) {
+    const body: Row = {};
+    if (patch.failoverAt !== undefined) body.failoverAt = patch.failoverAt;
+    if (patch.reportNotes !== undefined) body.reportNotes = patch.reportNotes;
+    if (patch.checkins !== undefined)
+      body.checkins = JSON.stringify(patch.checkins);
+    if (patch.listingId !== undefined) body.listingId = patch.listingId;
+    const rows = await rest<Row[]>(
+      session,
+      `Reservation?id=eq.${eq(tripId)}&userId=eq.${eq(session.userId)}`,
+      { method: "PATCH", body: JSON.stringify(body) },
+    );
+    if (!rows[0]) throw new Error("Reserva não encontrada.");
+    return rowToTrip(rows[0]);
+  },
+
+  async cancelTrip(session: SupabaseSession, tripId: string) {
+    await rest(
+      session,
+      `Reservation?id=eq.${eq(tripId)}&userId=eq.${eq(session.userId)}`,
+      { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    );
+  },
+
+  async addPet(session: SupabaseSession, pet: StoredPet) {
+    await rest(session, "Pet", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ ...pet, userId: session.userId }),
+    });
+  },
+
+  async updatePet(
+    session: SupabaseSession,
+    petId: string,
+    patch: Partial<StoredPet>,
+  ) {
+    await rest(session, `Pet?id=eq.${eq(petId)}&userId=eq.${eq(session.userId)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(patch),
+    });
+  },
+
+  async removePet(session: SupabaseSession, petId: string) {
+    await rest(session, `Pet?id=eq.${eq(petId)}&userId=eq.${eq(session.userId)}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+  },
+
+  async addListing(session: SupabaseSession, listing: PetListing) {
+    await rest(session, "Listing", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(listingToRow(session.userId, listing)),
+    });
+  },
+
+  async ensureConversation(session: SupabaseSession, listingId: string) {
+    return rest<string>(session, "rpc/ensure_conversation", {
+      method: "POST",
+      body: JSON.stringify({ p_listing_id: listingId }),
+    });
+  },
+
+  async sendMessage(
+    session: SupabaseSession,
+    conversationId: string,
+    text: string,
+  ) {
+    await rest(session, "rpc/send_message", {
+      method: "POST",
+      body: JSON.stringify({ p_conversation_id: conversationId, p_text: text }),
+    });
+  },
+
+  async markConversationRead(
+    session: SupabaseSession,
+    conversationId: string,
+  ) {
+    await rest(
+      session,
+      `Message?conversationId=eq.${eq(conversationId)}&senderId=neq.${eq(session.userId)}&readAt=is.null`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ readAt: new Date().toISOString() }),
+      },
+    );
+  },
+
+  async setConversationBlocked(
+    session: SupabaseSession,
+    conversationId: string,
+    blocked: boolean,
+  ) {
+    await rest(session, `Conversation?id=eq.${eq(conversationId)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ blocked, updatedAt: new Date().toISOString() }),
+    });
+  },
+
+  async scheduleMeetGreet(session: SupabaseSession, meetGreet: StoredMeetGreet) {
+    await rest(session, "MeetGreet", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ ...meetGreet, userId: session.userId }),
+    });
+  },
+
+  async cancelMeetGreet(session: SupabaseSession, meetGreetId: string) {
+    await rest(
+      session,
+      `MeetGreet?id=eq.${eq(meetGreetId)}&userId=eq.${eq(session.userId)}`,
+      { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    );
+  },
+
+  async addReview(session: SupabaseSession, review: StoredReview) {
+    await rest(session, "Review", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ ...review, userId: session.userId }),
+    });
+  },
+};
+
+export function listingToRow(userId: string, listing: PetListing): Row {
+  return {
+    id: listing.id,
+    userId,
+    title: listing.title,
+    description: listing.description,
+    city: listing.city,
+    state: listing.state,
+    neighborhood: listing.neighborhood,
+    service: listing.service,
+    services: JSON.stringify(listing.services),
+    price: listing.price,
+    priceUnit: listing.priceUnit,
+    serviceRates: listing.serviceRates
+      ? JSON.stringify(listing.serviceRates)
+      : null,
+    rating: listing.rating,
+    reviewCount: listing.reviewCount,
+    isNew: Boolean(listing.isNew),
+    images: JSON.stringify(listing.images),
+    capacity: listing.capacity,
+    species: JSON.stringify(listing.species),
+    petSizes: JSON.stringify(listing.petSizes),
+    onlyCats: listing.onlyCats,
+    yard: listing.yard,
+    amenities: JSON.stringify(listing.amenities),
+    typicalDay: listing.typicalDay ?? null,
+    experience: listing.experience ?? null,
+    acceptsPuppies: Boolean(listing.acceptsPuppies),
+    acceptsSeniors: Boolean(listing.acceptsSeniors),
+    offersMedication: Boolean(listing.offersMedication),
+    specialties: JSON.stringify(listing.specialties ?? []),
+    exoticSpecies: JSON.stringify(listing.exoticSpecies ?? []),
+    accessible: Boolean(listing.accessible),
+    nonSlip: Boolean(listing.nonSlip),
+    ramps: Boolean(listing.ramps),
+    nightLight: Boolean(listing.nightLight),
+    insulinSupport: Boolean(listing.insulinSupport),
+    catification: Boolean(listing.catification),
+    highWalls: Boolean(listing.highWalls),
+    quietSpace: Boolean(listing.quietSpace),
+    offPeakWalks: Boolean(listing.offPeakWalks),
+    terrariumPower: Boolean(listing.terrariumPower),
+    humidityControl: Boolean(listing.humidityControl),
+    liveFood: Boolean(listing.liveFood),
+    vetStudent: Boolean(listing.vetStudent),
+    exclusiveOnly: Boolean(listing.exclusiveOnly),
+  };
+}

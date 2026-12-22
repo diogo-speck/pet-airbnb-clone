@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HospedaPet</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #fbf7f0;
+        color: #22302a;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        text-align: center;
+        padding: 24px;
+      }
+      h1 {
+        margin: 16px 0 8px;
+        font-size: 22px;
+      }
+      p {
+        margin: 0 0 8px;
+        color: #6f6a61;
+        line-height: 1.5;
+      }
+      .paw {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        background: #c9472f;
+        display: grid;
+        place-items: center;
+        margin: 0 auto;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="paw" aria-hidden="true">
+        <svg width="36" height="36" viewBox="0 0 64 64" fill="#fbf7f0">
+          <ellipse cx="19" cy="27" rx="5" ry="7" transform="rotate(-22 19 27)" />
+          <ellipse cx="28" cy="18" rx="5" ry="7" transform="rotate(-6 28 18)" />
+          <ellipse cx="38" cy="18" rx="5" ry="7" transform="rotate(8 38 18)" />
+          <ellipse cx="46.5" cy="27.5" rx="5" ry="7" transform="rotate(23 46.5 27.5)" />
+          <path d="M32.5 30c7.7 0 15 6.8 15 13.7 0 4.8-3.6 7.8-7.7 6.8-3-.7-4.8-1.8-7.3-1.8s-4.3 1.1-7.3 1.8C21.1 51.5 17.5 48.5 17.5 43.7 17.5 36.8 24.8 30 32.5 30Z" />
+        </svg>
+      </div>
+      <h1>HospedaPet</h1>
+      <p>Não foi possível conectar ao servidor.</p>
+      <p>Verifique a internet e abra o app de novo.</p>
+    </main>
+  </body>
+</html>

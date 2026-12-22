@@ -102,6 +102,26 @@ Passos: crie o projeto no Supabase, defina `DATABASE_URL` (pooler) e `DIRECT_URL
 
 Para uma demonstração ou MVP, **Vercel Hobby + Supabase** é o caminho mais rápido e gratuito; para uso comercial na Vercel, considere o plano Pro ou uma das alternativas acima.
 
+## App Android (demo)
+
+A versão Android usa **Capacitor** e fica na pasta `android/`. O app carrega o site HospedaPet publicado, então banco de dados (Supabase/PostgreSQL) e autenticação (e-mail e senha) continuam os mesmos do site: não há dados locais nem cadastro paralelo.
+
+Requisitos para gerar o APK: Node.js 20.9+, JDK 21 e Android SDK (Android Studio ou `sdkmanager`).
+
+```bash
+pnpm install
+# Opcional: aponte para o site publicado (use https em aparelho real)
+export CAPACITOR_SERVER_URL="https://seu-hospedapet.vercel.app"
+pnpm android:sync
+pnpm android:build        # gera android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+- Sem `CAPACITOR_SERVER_URL`, o app usa `http://10.0.2.2:3000`, que é o `pnpm dev` do seu computador visto pelo emulador Android.
+- `pnpm android:open` abre o projeto no Android Studio para rodar em aparelho ou gerar um APK/AAB assinado (Build → Generate Signed Bundle/APK).
+- O APK `debug` é para demonstração. Para publicar na Play Store, gere o build assinado no Android Studio.
+- Se o servidor não responder, o app mostra uma tela local de aviso (não fica em branco).
+- O `android/` já vem com ícone e splash do HospedaPet nas cores da marca.
+
 ## Rotas principais
 
 | Rota | Descrição |
@@ -163,7 +183,7 @@ O código legado do clone de imóveis (NextAuth, APIs antigas e testes correspon
 
 ## Tecnologia
 
-Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Prisma 6, SQLite, bcrypt, Zustand, date-fns, react-date-range e react-icons.
+Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, Prisma 6, PostgreSQL (Supabase), bcrypt, Zustand, date-fns, react-date-range, react-icons e Capacitor 9 (app Android).
 
 ## Créditos das imagens
 

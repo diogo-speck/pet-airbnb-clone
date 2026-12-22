@@ -43,3 +43,8 @@ prisma/dev.db-journal
 
 # local tooling
 /.claude/
+/.tooling/
+
+# build artifacts (APK demo gerado localmente)
+/dist/
+

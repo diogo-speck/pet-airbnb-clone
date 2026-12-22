@@ -9,6 +9,9 @@ const eslintConfig = [
       "coverage/**",
       "node_modules/**",
       "next-env.d.ts",
+      // App Android (Capacitor) e ferramentas locais de build.
+      "android/**",
+      ".tooling/**",
       // Legacy code isolated from the static Space build.
       "app/actions/**",
       "app/components/Avatar.tsx",

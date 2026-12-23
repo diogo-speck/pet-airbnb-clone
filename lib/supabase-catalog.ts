@@ -21,7 +21,7 @@ import type {
  *
  * Sem configuração ou com a API fora do ar, retorna null e quem chama
  * mantém os dados locais/servidor como fallback. Escrita do usuário
- * A escrita do usuário fica em lib/supabase-account.ts.
+ * (reserva, favorito, pet, mensagem) não passa por aqui.
  */
 
 export interface SupabaseCatalogConfig {
@@ -30,10 +30,17 @@ export interface SupabaseCatalogConfig {
 }
 
 export function supabaseCatalogConfig(
-  env: Record<string, string | undefined> = process.env,
+  env?: Record<string, string | undefined>,
 ): SupabaseCatalogConfig | null {
-  const url = env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
-  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Acesso direto a process.env.NEXT_PUBLIC_*: é o que o Next embute
+  // no bundle do navegador em tempo de build (process.env inteiro não).
+  const url = (env
+    ? env.NEXT_PUBLIC_SUPABASE_URL
+    : process.env.NEXT_PUBLIC_SUPABASE_URL
+  )?.replace(/\/$/, "");
+  const anonKey = env
+    ? env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !anonKey) {
     return null;
@@ -175,7 +182,8 @@ export function toPetListing(row: SupabaseListingRow): PetListing {
     yard: row.yard,
     amenities: parseJson<string[]>(row.amenities, []),
     host,
-    reviews: (row.reviews ?? []).map((review) => ({
+    reviews: (row.reviews ?? [])
+      .map((review) => ({
         id: review.id,
         author: review.author,
         pet: review.pet,

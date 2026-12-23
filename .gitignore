@@ -47,4 +47,7 @@ prisma/dev.db-journal
 
 # build artifacts (APK demo gerado localmente)
 /dist/
+/.android-build/
+*.keystore
+*.jks
 

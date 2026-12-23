@@ -380,8 +380,9 @@ export const account = {
   },
 
   async addTrip(session: SupabaseSession, trip: StoredTrip) {
-    const rows = await rest<Row[]>(session, "Reservation", {
+    const rows = await rest<Row[]>(session, "Reservation?on_conflict=id", {
       method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
       body: JSON.stringify({
         id: trip.id,
         userId: session.userId,
@@ -399,7 +400,7 @@ export const account = {
         shareToken: trip.shareToken ?? null,
       }),
     });
-    return rowToTrip(rows[0]);
+    return rows[0] ? rowToTrip(rows[0]) : trip;
   },
 
   async patchTrip(
@@ -431,9 +432,9 @@ export const account = {
   },
 
   async addPet(session: SupabaseSession, pet: StoredPet) {
-    await rest(session, "Pet", {
+    await rest(session, "Pet?on_conflict=id", {
       method: "POST",
-      headers: { Prefer: "return=minimal" },
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify({ ...pet, userId: session.userId }),
     });
   },
@@ -458,9 +459,9 @@ export const account = {
   },
 
   async addListing(session: SupabaseSession, listing: PetListing) {
-    await rest(session, "Listing", {
+    await rest(session, "Listing?on_conflict=id", {
       method: "POST",
-      headers: { Prefer: "return=minimal" },
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify(listingToRow(session.userId, listing)),
     });
   },
@@ -511,9 +512,9 @@ export const account = {
   },
 
   async scheduleMeetGreet(session: SupabaseSession, meetGreet: StoredMeetGreet) {
-    await rest(session, "MeetGreet", {
+    await rest(session, "MeetGreet?on_conflict=id", {
       method: "POST",
-      headers: { Prefer: "return=minimal" },
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify({ ...meetGreet, userId: session.userId }),
     });
   },
@@ -527,9 +528,9 @@ export const account = {
   },
 
   async addReview(session: SupabaseSession, review: StoredReview) {
-    await rest(session, "Review", {
+    await rest(session, "Review?on_conflict=id", {
       method: "POST",
-      headers: { Prefer: "return=minimal" },
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify({ ...review, userId: session.userId }),
     });
   },

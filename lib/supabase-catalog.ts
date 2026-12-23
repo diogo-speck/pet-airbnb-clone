@@ -260,3 +260,22 @@ export async function fetchSupabaseCatalog(
     return null;
   }
 }
+
+/**
+ * Cópia local do catálogo (public/catalog-fallback.json), usada quando
+ * o banco não responde: a vitrine continua de pé e o aviso de conexão
+ * não promete uma cópia que não aparece.
+ */
+export async function fetchCatalogFallback(
+  fetchImpl: typeof fetch = fetch,
+): Promise<PetListing[] | null> {
+  try {
+    const response = await fetchImpl("catalog-fallback.json");
+    if (!response.ok) return null;
+    const rows = (await response.json()) as SupabaseListingRow[];
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    return rows.map(toPetListing);
+  } catch {
+    return null;
+  }
+}

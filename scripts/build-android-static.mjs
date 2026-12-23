@@ -32,7 +32,26 @@ const overlay = path.join(root, "android", "static-overlay");
 const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL ??
   "https://vepzpsajuqafemeubvkq.supabase.co";
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+// Aceita a chave pura ou o JSON {"name":"anon","api_key":"..."} do
+// helper da Management API. Embutir o JSON inteiro como chave faz o
+// Supabase responder "Invalid API key" (regressão de 23/12/2026).
+function normalizeAnonKey(raw) {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^["']|["']$/g, "");
+  if (!trimmed) return null;
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return typeof parsed.api_key === "string" && parsed.api_key.trim()
+        ? parsed.api_key.trim()
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  return trimmed;
+}
+const anonKey = normalizeAnonKey(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 if (!anonKey) {
   console.error(
     "Defina NEXT_PUBLIC_SUPABASE_ANON_KEY (chave anon/publishable do projeto Supabase) antes de gerar o app Android.",

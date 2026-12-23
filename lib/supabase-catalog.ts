@@ -29,6 +29,35 @@ export interface SupabaseCatalogConfig {
   anonKey: string;
 }
 
+/**
+ * Normaliza a chave anon/publishable vinda do build. Aceita a chave
+ * pura e também o JSON {"name":"anon","api_key":"..."} que a
+ * Management API/helper devolve — embutir esse JSON inteiro como
+ * chave faz o Supabase responder "Invalid API key" (23/12/2026).
+ */
+export function normalizeSupabaseAnonKey(
+  raw: string | undefined,
+): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim().replace(/^["']|["']$/g, "");
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as { api_key?: unknown };
+      return typeof parsed.api_key === "string" && parsed.api_key.trim()
+        ? parsed.api_key.trim()
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  return trimmed;
+}
+
 export function supabaseCatalogConfig(
   env?: Record<string, string | undefined>,
 ): SupabaseCatalogConfig | null {
@@ -37,10 +66,12 @@ export function supabaseCatalogConfig(
   const url = (env
     ? env.NEXT_PUBLIC_SUPABASE_URL
     : process.env.NEXT_PUBLIC_SUPABASE_URL
-  )?.replace(/\/$/, "");
-  const anonKey = env
-    ? env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  )?.trim().replace(/\/$/, "");
+  const anonKey = normalizeSupabaseAnonKey(
+    env
+      ? env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
 
   if (!url || !anonKey) {
     return null;

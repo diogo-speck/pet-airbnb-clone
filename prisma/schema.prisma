@@ -119,6 +119,7 @@ model Pet {
   age       String
   breed     String?
   notes     String?
+  image     String?
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

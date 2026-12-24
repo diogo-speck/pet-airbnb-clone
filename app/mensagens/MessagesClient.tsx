@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { AvatarPhoto } from "@/app/components/pet/Photo";
 import { LuArrowRight, LuBan, LuMessageSquare } from "react-icons/lu";
 
 import { useDemo } from "@/app/components/pet/DemoProvider";
@@ -87,7 +87,7 @@ const MessagesClient = () => {
           {ordered.map((conversation) => {
             const listing = findListing(conversation.listingId);
             const last = conversation.messages[conversation.messages.length - 1];
-            const avatar = listing?.host.avatar ?? "/images/avatars/voce.jpg";
+            const avatar = listing?.host.avatar ?? null;
 
             return (
               <Link
@@ -96,13 +96,7 @@ const MessagesClient = () => {
                 className="flex items-center gap-4 rounded-3xl border border-line bg-white p-4 shadow-[0_8px_26px_rgba(34,48,42,0.05)] transition hover:border-coral/40 hover:shadow-[0_12px_32px_rgba(34,48,42,0.09)] sm:p-5"
               >
                 <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-full bg-sand">
-                  <Image
-                    src={avatar}
-                    alt=""
-                    fill
-                    sizes="56px"
-                    className="object-cover"
-                  />
+                  <AvatarPhoto src={avatar} sizes="56px" />
                 </span>
 
                 <div className="min-w-0 flex-1">

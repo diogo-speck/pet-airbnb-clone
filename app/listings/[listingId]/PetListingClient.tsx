@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -34,6 +33,7 @@ import toast from "react-hot-toast";
 import BookingCard from "@/app/components/pet/BookingCard";
 import { useDemo } from "@/app/components/pet/DemoProvider";
 import HeartButton from "@/app/components/pet/HeartButton";
+import { AvatarPhoto, EmptyPhoto, SafePhoto } from "@/app/components/pet/Photo";
 import MeetGreetModal from "@/app/components/pet/MeetGreetModal";
 import {
   EXOTIC_SPECIES_META,
@@ -134,7 +134,7 @@ const Gallery = ({
   images: string[];
   title: string;
 }) => {
-  const photos = images.length > 0 ? images : ["/images/pet/hero.jpg"];
+  const photos = images;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
@@ -170,6 +170,14 @@ const Gallery = ({
     setOpen(true);
   };
 
+  if (photos.length === 0) {
+    return (
+      <div className="relative mt-6 h-[260px] overflow-hidden rounded-[28px] sm:h-[340px] md:h-[440px]">
+        <EmptyPhoto label="Ainda não tem imagem deste espaço" />
+      </div>
+    );
+  }
+
   return (
     <div className="relative mt-6">
       <div className="grid h-[260px] grid-cols-1 gap-2 overflow-hidden rounded-[28px] sm:h-[340px] md:h-[440px] md:grid-cols-4 md:grid-rows-2">
@@ -179,10 +187,9 @@ const Gallery = ({
           aria-label={`Abrir galeria de fotos de ${title}`}
           className="group relative overflow-hidden bg-sand md:col-span-2 md:row-span-2"
         >
-          <Image
+          <SafePhoto
             src={photos[0]}
             alt={`${title} — foto principal`}
-            fill
             priority
             sizes="(max-width: 768px) 100vw, 50vw"
             className="object-cover transition duration-700 group-hover:scale-[1.03]"
@@ -197,10 +204,9 @@ const Gallery = ({
             aria-label={`Abrir foto ${index + 2} de ${title}`}
             className="group relative hidden overflow-hidden bg-sand md:block"
           >
-            <Image
+            <SafePhoto
               src={src}
               alt={`${title} — foto ${index + 2}`}
-              fill
               sizes="25vw"
               className="object-cover transition duration-700 group-hover:scale-[1.05]"
             />
@@ -244,10 +250,9 @@ const Gallery = ({
           </div>
 
           <div className="relative mx-auto my-4 min-h-0 w-full max-w-5xl flex-1">
-            <Image
+            <SafePhoto
               src={photos[active]}
               alt={`${title} — foto ${active + 1}`}
-              fill
               sizes="90vw"
               className="object-contain"
             />
@@ -286,13 +291,7 @@ const Gallery = ({
                     : "border-transparent opacity-55 hover:opacity-90"
                 }`}
               >
-                <Image
-                  src={src}
-                  alt=""
-                  fill
-                  sizes="80px"
-                  className="object-cover"
-                />
+                <SafePhoto src={src} alt="" sizes="80px" />
               </button>
             ))}
           </div>
@@ -402,7 +401,9 @@ const ReviewCard = ({
 
 const ListingView = ({ listing }: { listing: PetListing }) => {
   const router = useRouter();
-  const { userReviews, ensureConversation } = useDemo();
+  const { userReviews, ensureConversation, user, uploadPhoto, setListingPhotos } = useDemo();
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const isOwnListing = Boolean(user && !user.isGuest && listing.host.id && listing.host.id === user.id);
   const [meetOpen, setMeetOpen] = useState(false);
   const meta = SERVICE_META[listing.service];
   const ServiceIcon = meta.icon;
@@ -641,18 +642,81 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
 
       <Gallery images={listing.images} title={listing.title} />
 
+      {isOwnListing && (
+        <section className="mt-6 rounded-[28px] border border-line bg-white p-5">
+          <h2 className="font-display text-[24px] font-semibold tracking-[-0.02em] text-ink">
+            Fotos do seu espaço
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Adicione fotos reais do lugar. Sem foto, mostramos a tela cinza
+            de &quot;ainda não tem imagem&quot;.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {listing.images.map((src) => (
+              <span key={src} className="relative block h-24 w-32 overflow-hidden rounded-2xl">
+                <SafePhoto src={src} alt="Foto do seu espaço" sizes="128px" />
+                <button
+                  type="button"
+                  disabled={photoBusy}
+                  aria-label="Remover esta foto"
+                  onClick={async () => {
+                    setPhotoBusy(true);
+                    try {
+                      await setListingPhotos(
+                        listing.id,
+                        listing.images.filter((item) => item !== src),
+                      );
+                      toast.success("Foto removida.");
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : "Não foi possível remover.");
+                    } finally {
+                      setPhotoBusy(false);
+                    }
+                  }}
+                  className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-white/95 text-coral-dark shadow disabled:opacity-50"
+                >
+                  <LuX size={14} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+            <label className="grid h-24 w-32 cursor-pointer place-items-center rounded-2xl border-2 border-dashed border-line text-center text-xs font-extrabold text-coral-dark transition hover:border-coral">
+              <span>
+                <LuCamera size={20} className="mx-auto mb-1" aria-hidden="true" />
+                {photoBusy ? "Enviando…" : "Adicionar foto"}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label="Adicionar foto do espaço"
+                className="hidden"
+                disabled={photoBusy || listing.images.length >= 8}
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  setPhotoBusy(true);
+                  try {
+                    const url = await uploadPhoto("espaco", file);
+                    await setListingPhotos(listing.id, [...listing.images, url]);
+                    toast.success("Foto adicionada.");
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : "Não foi possível enviar a foto.");
+                  } finally {
+                    setPhotoBusy(false);
+                  }
+                }}
+              />
+            </label>
+          </div>
+        </section>
+      )}
+
       <div className="mt-8 grid gap-10 md:grid-cols-7 md:gap-10 lg:gap-14">
         <div className="space-y-8 md:col-span-4">
           <section>
             <div className="flex items-center gap-4">
               <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-full bg-sand ring-4 ring-sage">
-                <Image
-                  src={host.avatar}
-                  alt={`Foto de ${host.name}`}
-                  fill
-                  sizes="56px"
-                  className="object-cover"
-                />
+                <AvatarPhoto src={host.avatar} alt={`Foto de ${host.name}`} sizes="56px" />
               </span>
               <div className="min-w-0">
                 <p className="text-lg font-extrabold leading-snug text-ink">

@@ -314,6 +314,7 @@ export async function fetchAccountState(
       age: str(row.age),
       breed: (row.breed as string) ?? undefined,
       notes: (row.notes as string) ?? undefined,
+      image: (row.image as string) ?? null,
     })),
     conversations: conversations.map((row) => {
       const messages = ((row.messages as Row[]) ?? [])
@@ -456,6 +457,29 @@ export const account = {
       method: "DELETE",
       headers: { Prefer: "return=minimal" },
     });
+  },
+
+  async setProfileImage(session: SupabaseSession, image: string | null) {
+    return rest<SessionUser>(session, "rpc/set_my_profile_image", {
+      method: "POST",
+      body: JSON.stringify({ p_image: image }),
+    });
+  },
+
+  async updateListingImages(
+    session: SupabaseSession,
+    listingId: string,
+    images: string[],
+  ) {
+    const rows = await rest<Row[]>(
+      session,
+      `Listing?id=eq.${eq(listingId)}&userId=eq.${eq(session.userId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ images: JSON.stringify(images) }),
+      },
+    );
+    if (!rows[0]) throw new Error("Espaço não encontrado.");
   },
 
   async addListing(session: SupabaseSession, listing: PetListing) {

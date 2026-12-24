@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       email,
       phone: phone || null,
       hashedPassword,
-      image: "/images/avatars/voce.jpg",
+      image: null,
     },
   });
 

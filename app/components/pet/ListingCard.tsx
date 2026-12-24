@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -23,6 +22,7 @@ import {
 import { formatDistance } from "@/lib/geo";
 import { brl } from "./format";
 import HeartButton from "./HeartButton";
+import { SafePhoto } from "./Photo";
 
 interface ListingCardProps {
   data: PetListing;
@@ -31,7 +31,7 @@ interface ListingCardProps {
 }
 
 const ListingCard: React.FC<ListingCardProps> = ({ data, distanceKm }) => {
-  const images = data.images.length > 0 ? data.images : ["/images/pet/hero.jpg"];
+  const images = data.images;
   const [index, setIndex] = useState(0);
   const meta = SERVICE_META[data.service];
   const ServiceIcon = meta.icon;
@@ -54,22 +54,28 @@ const ListingCard: React.FC<ListingCardProps> = ({ data, distanceKm }) => {
       />
 
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-sand">
-        {images.map((src, imageIndex) => (
-          <Image
-            key={`${src}-${imageIndex}`}
-            src={src}
-            alt={
-              imageIndex === 0
-                ? `${data.title} — foto principal`
-                : `${data.title} — foto ${imageIndex + 1}`
-            }
-            fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-            className={`object-cover transition-all duration-500 group-hover:scale-[1.035] ${
-              imageIndex === index ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        ))}
+        {images.length === 0 ? (
+          <SafePhoto src={null} alt={`${data.title} — ainda não tem imagem`} sizes="(max-width: 640px) 100vw, 25vw" />
+        ) : (
+          images.map((src, imageIndex) => (
+            <span
+              key={`${src}-${imageIndex}`}
+              className={`absolute inset-0 transition-all duration-500 group-hover:scale-[1.035] ${
+                imageIndex === index ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              <SafePhoto
+                src={src}
+                alt={
+                  imageIndex === 0
+                    ? `${data.title} — foto principal`
+                    : `${data.title} — foto ${imageIndex + 1}`
+                }
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+              />
+            </span>
+          ))
+        )}
 
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-ink/25 to-transparent" />
 

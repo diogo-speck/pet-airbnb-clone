@@ -79,7 +79,7 @@ export async function getOrCreateUser(): Promise<User> {
     data: {
       name: "Visitante",
       isGuest: true,
-      image: "/images/avatars/voce.jpg",
+      image: null,
     },
   });
 

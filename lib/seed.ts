@@ -213,7 +213,7 @@ async function seed() {
       email: "demo@hospedapet.app",
       phone: "(11) 99999-0000",
       hashedPassword: await bcrypt.hash("hospedapet1234", 10),
-      image: "/images/avatars/voce.jpg",
+      image: null,
     },
   });
 

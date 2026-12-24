@@ -171,8 +171,9 @@ export interface SupabaseListingRow {
 export function toPetListing(row: SupabaseListingRow): PetListing {
   const hostRow = row.host;
   const host: Host = {
+    id: hostRow?.id,
     name: hostRow?.name ?? "Anfitrião HospedaPet",
-    avatar: hostRow?.image ?? "/images/avatars/voce.jpg",
+    avatar: hostRow?.image ?? null,
     since:
       hostRow?.since ??
       (hostRow ? new Date(hostRow.createdAt).getFullYear() : 2024),

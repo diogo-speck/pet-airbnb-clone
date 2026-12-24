@@ -15,6 +15,8 @@ const row: SupabaseListingRow = {
   city: "São Paulo",
   state: "SP",
   neighborhood: "Vila Madalena",
+  latitude: -23.557,
+  longitude: -46.685,
   service: "hospedagem",
   services: '["hospedagem","creche"]',
   price: 150,
@@ -133,6 +135,8 @@ describe("toPetListing", () => {
     expect(listing.host.backgroundCheck).toBe("avancado");
     expect(listing.acceptsPuppies).toBe(true);
     expect(listing.acceptsSeniors).toBeUndefined();
+    expect(listing.latitude).toBe(-23.557);
+    expect(listing.longitude).toBe(-46.685);
     // Avaliações são públicas: seed e usuários aparecem no catálogo.
     expect(listing.reviews.map((review) => review.id)).toEqual(["rev-1", "rev-2"]);
   });

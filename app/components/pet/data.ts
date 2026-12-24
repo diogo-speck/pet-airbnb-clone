@@ -98,6 +98,9 @@ export interface PetListing {
   city: string;
   state: string;
   neighborhood: string;
+  /** Localização aproximada (~100 m), nunca o endereço exato. */
+  latitude?: number;
+  longitude?: number;
   service: ServiceId;
   services: ServiceId[];
   price: number;
@@ -218,6 +221,7 @@ export const CATEGORIES: {
 ];
 
 export const DESTINATIONS: { city: string; uf: string }[] = [
+  { city: "Itajaí", uf: "SC" },
   { city: "São Paulo", uf: "SP" },
   { city: "Rio de Janeiro", uf: "RJ" },
   { city: "Florianópolis", uf: "SC" },
@@ -452,6 +456,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "São Paulo",
     state: "SP",
     neighborhood: "Vila Madalena",
+    latitude: -23.557,
+    longitude: -46.685,
     service: "hospedagem",
     services: ["hospedagem", "creche"],
     price: 149,
@@ -533,6 +539,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "São Paulo",
     state: "SP",
     neighborhood: "Pinheiros",
+    latitude: -23.567,
+    longitude: -46.702,
     service: "hospedagem",
     services: ["hospedagem", "visita"],
     price: 110,
@@ -612,6 +620,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Atibaia",
     state: "SP",
     neighborhood: "Jardim dos Pinheiros",
+    latitude: -23.117,
+    longitude: -46.55,
     service: "hospedagem",
     services: ["hospedagem", "creche"],
     price: 229,
@@ -690,6 +700,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "São Paulo",
     state: "SP",
     neighborhood: "Moema",
+    latitude: -23.601,
+    longitude: -46.665,
     service: "creche",
     services: ["creche", "hospedagem"],
     price: 119,
@@ -765,6 +777,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Florianópolis",
     state: "SC",
     neighborhood: "Jurerê",
+    latitude: -27.435,
+    longitude: -48.499,
     service: "hospedagem",
     services: ["hospedagem"],
     price: 189,
@@ -842,6 +856,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Rio de Janeiro",
     state: "RJ",
     neighborhood: "Santa Teresa",
+    latitude: -22.918,
+    longitude: -43.188,
     service: "hospedagem",
     services: ["hospedagem"],
     price: 119,
@@ -920,6 +936,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Curitiba",
     state: "PR",
     neighborhood: "Jardim Botânico",
+    latitude: -25.443,
+    longitude: -49.24,
     service: "hospedagem",
     services: ["hospedagem", "creche"],
     price: 159,
@@ -997,6 +1015,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Belo Horizonte",
     state: "MG",
     neighborhood: "Savassi",
+    latitude: -19.935,
+    longitude: -43.936,
     service: "creche",
     services: ["creche", "hospedagem"],
     price: 99,
@@ -1072,6 +1092,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "São Paulo",
     state: "SP",
     neighborhood: "Vila Mariana",
+    latitude: -23.589,
+    longitude: -46.634,
     service: "passeio",
     services: ["passeio"],
     price: 45,
@@ -1149,6 +1171,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "São Paulo",
     state: "SP",
     neighborhood: "Perdizes",
+    latitude: -23.535,
+    longitude: -46.679,
     service: "visita",
     services: ["visita", "casa", "passeio"],
     price: 69,
@@ -1228,6 +1252,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Salvador",
     state: "BA",
     neighborhood: "Santo Antônio",
+    latitude: -12.964,
+    longitude: -38.507,
     service: "hospedagem",
     services: ["hospedagem", "creche"],
     price: 129,
@@ -1304,6 +1330,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Rio de Janeiro",
     state: "RJ",
     neighborhood: "Botafogo",
+    latitude: -22.945,
+    longitude: -43.18,
     service: "casa",
     services: ["casa", "visita", "passeio"],
     price: 199,
@@ -1389,6 +1417,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "São Paulo",
     state: "SP",
     neighborhood: "Perdizes",
+    latitude: -23.538,
+    longitude: -46.676,
     service: "treino",
     services: ["treino"],
     price: 170,
@@ -1468,6 +1498,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Rio de Janeiro",
     state: "RJ",
     neighborhood: "Flamengo",
+    latitude: -22.932,
+    longitude: -43.176,
     service: "treino",
     services: ["treino"],
     price: 160,
@@ -1539,6 +1571,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "São Paulo",
     state: "SP",
     neighborhood: "Pinheiros",
+    latitude: -23.564,
+    longitude: -46.698,
     service: "hospedagem",
     services: ["hospedagem", "visita"],
     price: 259,
@@ -1626,6 +1660,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "São Paulo",
     state: "SP",
     neighborhood: "Moema",
+    latitude: -23.604,
+    longitude: -46.662,
     service: "hospedagem",
     services: ["hospedagem", "visita"],
     price: 139,
@@ -1712,6 +1748,8 @@ export const PET_LISTINGS: PetListing[] = [
     city: "Curitiba",
     state: "PR",
     neighborhood: "Água Verde",
+    latitude: -25.453,
+    longitude: -49.281,
     service: "hospedagem",
     services: ["hospedagem", "creche"],
     price: 219,
@@ -1940,11 +1978,25 @@ export function filterListings(
   });
 }
 
+export type ListingSort = "recommended" | "price" | "rating" | "distance";
+
 export function sortListings(
   listings: PetListing[],
-  sort: "recommended" | "price" | "rating",
+  sort: ListingSort,
+  distances?: Map<string, number>,
 ) {
   const list = [...listings];
+
+  if (sort === "distance" && distances) {
+    return list.sort((a, b) => {
+      const da = distances.get(a.id);
+      const db = distances.get(b.id);
+      if (da === undefined && db === undefined) return b.rating - a.rating;
+      if (da === undefined) return 1;
+      if (db === undefined) return -1;
+      return da - db || b.rating - a.rating;
+    });
+  }
 
   if (sort === "price") {
     return list.sort((a, b) => a.price - b.price);

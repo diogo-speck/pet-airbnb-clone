@@ -30,13 +30,17 @@ const HeartButton: React.FC<HeartButtonProps> = ({
           : `Salvar ${listingTitle ?? "espaço"} nos favoritos`
       }
       aria-pressed={active}
-      onClick={(event) => {
+      onClick={async (event) => {
         event.preventDefault();
         event.stopPropagation();
-        const added = toggleFavorite(listingId);
-        toast.success(
-          added ? "Salvo nos seus favoritos." : "Removido dos favoritos.",
-        );
+        try {
+          const added = await toggleFavorite(listingId);
+          toast.success(
+            added ? "Salvo nos seus favoritos." : "Removido dos favoritos.",
+          );
+        } catch {
+          // O provider já avisou o erro e reverteu o coração.
+        }
       }}
       className={`grid h-10 w-10 place-items-center rounded-full border border-white/70 bg-white/90 backdrop-blur transition hover:scale-105 hover:bg-white active:scale-95 ${
         active ? "text-coral" : "text-ink"

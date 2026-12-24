@@ -545,6 +545,8 @@ export function listingToRow(userId: string, listing: PetListing): Row {
     city: listing.city,
     state: listing.state,
     neighborhood: listing.neighborhood,
+    latitude: listing.latitude ?? null,
+    longitude: listing.longitude ?? null,
     service: listing.service,
     services: JSON.stringify(listing.services),
     price: listing.price,

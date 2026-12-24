@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getOrCreateUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { approximateCoordinates, isValidCoordinates } from "@/lib/geo";
 import { ensureSeeded } from "@/lib/seed";
 import { toListing } from "@/lib/serializers";
 
@@ -43,6 +44,9 @@ export async function POST(request: Request) {
       city: String(body.city ?? "São Paulo"),
       state: String(body.state ?? "SP"),
       neighborhood: String(body.neighborhood ?? "Centro"),
+      ...(isValidCoordinates(body)
+        ? approximateCoordinates(body)
+        : { latitude: null, longitude: null }),
       service: String(body.service ?? "hospedagem"),
       services: JSON.stringify(
         Array.isArray(body.services) ? body.services : [body.service ?? "hospedagem"],

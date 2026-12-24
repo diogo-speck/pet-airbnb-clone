@@ -125,6 +125,8 @@ export interface SupabaseListingRow {
   city: string;
   state: string;
   neighborhood: string;
+  latitude: number | null;
+  longitude: number | null;
   service: string;
   services: string;
   price: number;
@@ -194,6 +196,8 @@ export function toPetListing(row: SupabaseListingRow): PetListing {
     city: row.city,
     state: row.state,
     neighborhood: row.neighborhood,
+    latitude: row.latitude ?? undefined,
+    longitude: row.longitude ?? undefined,
     service: row.service as ServiceId,
     services: parseJson<ServiceId[]>(row.services, []),
     price: row.price,

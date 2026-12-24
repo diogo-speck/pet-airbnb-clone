@@ -40,6 +40,7 @@ export interface StoredPet {
   age: string;
   breed?: string;
   notes?: string;
+  image?: string | null;
 }
 
 export interface ChatMessage {

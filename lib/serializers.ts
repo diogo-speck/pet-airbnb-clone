@@ -45,8 +45,9 @@ function parseJson<T>(value: string | null | undefined, fallback: T): T {
 
 export function toListing(row: ListingRow): PetListing {
   const host: Host = {
+    id: row.user.id,
     name: row.user.name,
-    avatar: row.user.image ?? "/images/avatars/voce.jpg",
+    avatar: row.user.image ?? null,
     since: row.user.since ?? new Date(row.user.createdAt).getFullYear(),
     superhost: row.user.superhost,
     bio: row.user.bio ?? "Anfitrião no HospedaPet.",

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,6 +16,7 @@ import {
   LuMessageSquare,
   LuPawPrint,
   LuSearch,
+  LuUserRound,
   LuShieldCheck,
 } from "react-icons/lu";
 
@@ -27,6 +27,7 @@ import {
   parseDateValue,
 } from "./format";
 import { useDemo } from "./DemoProvider";
+import { AvatarPhoto } from "./Photo";
 
 function useSearchSummary() {
   const params = useSearchParams();
@@ -190,13 +191,7 @@ const PetNavbar = () => {
           >
             <LuMenu size={18} strokeWidth={2.2} aria-hidden="true" />
             <span className="relative block h-8 w-8 overflow-hidden rounded-full bg-sand">
-              <Image
-                src={user?.image ?? "/images/avatars/voce.jpg"}
-                alt=""
-                fill
-                sizes="32px"
-                className="object-cover"
-              />
+              <AvatarPhoto src={user?.image} sizes="32px" />
             </span>
             <LuChevronDown
               size={14}
@@ -215,13 +210,7 @@ const PetNavbar = () => {
             >
               <div className="mb-1 flex items-center gap-3 rounded-xl bg-sand/60 px-3 py-3">
                 <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-full">
-                  <Image
-                    src={user?.image ?? "/images/avatars/voce.jpg"}
-                    alt=""
-                    fill
-                    sizes="40px"
-                    className="object-cover"
-                  />
+                  <AvatarPhoto src={user?.image} sizes="40px" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-extrabold text-ink">
@@ -235,6 +224,15 @@ const PetNavbar = () => {
                 </div>
               </div>
 
+              <Link
+                href="/perfil"
+                role="menuitem"
+                onClick={closeMenu}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-sand/60"
+              >
+                <LuUserRound size={16} aria-hidden="true" />
+                Meu perfil
+              </Link>
               <Link
                 href="/favoritos"
                 role="menuitem"

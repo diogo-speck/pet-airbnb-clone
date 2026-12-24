@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { AvatarPhoto } from "@/app/components/pet/Photo";
 import { useEffect, useRef, useState } from "react";
 import {
   LuArrowLeft,
@@ -102,7 +102,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
     );
   }
 
-  const avatar = listing?.host.avatar ?? "/images/avatars/voce.jpg";
+  const avatar = listing?.host.avatar ?? null;
   const blocked = Boolean(conversation.blocked);
 
   const submit = (event: React.FormEvent) => {
@@ -147,7 +147,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
       <div className="mt-4 overflow-hidden rounded-[28px] border border-line bg-white shadow-[0_16px_44px_rgba(34,48,42,0.09)]">
         <header className="flex flex-wrap items-center gap-4 border-b border-line px-5 py-4 sm:px-6">
           <span className="relative block h-12 w-12 shrink-0 overflow-hidden rounded-full bg-sand">
-            <Image src={avatar} alt="" fill sizes="48px" className="object-cover" />
+            <AvatarPhoto src={avatar} sizes="48px" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-base font-extrabold text-ink">

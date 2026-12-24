@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { SafePhoto } from "@/app/components/pet/Photo";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
@@ -252,10 +252,9 @@ const TripsClient = () => {
                     aria-label={`Ver ${listing.title}`}
                     className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-sand sm:aspect-auto sm:w-[210px]"
                   >
-                    <Image
-                      src={listing.images[0] || "/images/pet/hero.jpg"}
+                    <SafePhoto
+                      src={listing.images[0] ?? null}
                       alt=""
-                      fill
                       sizes="(max-width: 640px) 100vw, 220px"
                       className="object-cover transition duration-500 hover:scale-105"
                     />

@@ -70,8 +70,11 @@ export type NicheFeatureKey =
   | "vetStudent";
 
 export interface Host {
+  /** Id do dono no banco, quando conhecido (espaço do catálogo). */
+  id?: string;
   name: string;
-  avatar: string;
+  /** Foto real do anfitrião; null = boneco sem foto, nunca foto falsa. */
+  avatar: string | null;
   since: number;
   superhost: boolean;
   bio: string;

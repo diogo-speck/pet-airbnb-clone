@@ -35,6 +35,11 @@ import {
   supabaseConfig,
   type SupabaseSession,
 } from "@/lib/supabase-account";
+import {
+  deletePhoto,
+  uploadPhoto,
+  type PhotoKind,
+} from "@/lib/supabase-photos";
 
 import type { DateBlock, PetListing } from "./data";
 import { datesOverlap } from "./format";
@@ -100,6 +105,9 @@ interface DemoContextValue {
     input: { water: boolean; food: boolean; mood: TripMood; note?: string },
   ) => Promise<void>;
   addListing: (listing: PetListing) => void;
+  uploadPhoto: (kind: PhotoKind, file: File) => Promise<string>;
+  setProfilePhoto: (file: File | null) => Promise<void>;
+  setListingPhotos: (listingId: string, images: string[]) => Promise<void>;
   findListing: (listingId: string) => PetListing | undefined;
   addPet: (pet: Omit<StoredPet, "id">) => StoredPet;
   updatePet: (petId: string, pet: Partial<Omit<StoredPet, "id">>) => void;
@@ -949,6 +957,53 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     [refresh],
   );
 
+  const uploadPhotoForAccount = useCallback(
+    async (kind: PhotoKind, file: File) => {
+      const session = runtime.session ?? (await freshSession());
+      if (!session) throw new Error("Entre na sua conta para enviar fotos.");
+      runtime.session = session;
+      return uploadPhoto(session, kind, file);
+    },
+    [],
+  );
+
+  const setProfilePhoto = useCallback(
+    async (file: File | null) => {
+      const session = runtime.session ?? (await freshSession());
+      if (!session) throw new Error("Entre na sua conta para enviar fotos.");
+      runtime.session = session;
+      const previous = user?.image ?? null;
+      const url = file ? await uploadPhoto(session, "perfil", file) : null;
+      try {
+        const profile = await account.setProfileImage(session, url);
+        setUser(profile);
+      } catch (error) {
+        if (url) await deletePhoto(session, url).catch(() => undefined);
+        throw error;
+      }
+      if (previous && previous !== url) {
+        await deletePhoto(session, previous).catch(() => undefined);
+      }
+    },
+    [user?.image],
+  );
+
+  const setListingPhotos = useCallback(
+    async (listingId: string, images: string[]) => {
+      const session = runtime.session ?? (await freshSession());
+      if (!session) throw new Error("Entre na sua conta para enviar fotos.");
+      runtime.session = session;
+      await account.updateListingImages(session, listingId, images);
+      setState((previous) => ({
+        ...previous,
+        listings: previous.listings.map((item) =>
+          item.id === listingId ? { ...item, images } : item,
+        ),
+      }));
+    },
+    [],
+  );
+
   const findListing = useCallback(
     (listingId: string) => allListings.find((item) => item.id === listingId),
     [allListings],
@@ -1338,6 +1393,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       saveTripReport,
       addTripCheckin,
       addListing,
+      uploadPhoto: uploadPhotoForAccount,
+      setProfilePhoto,
+      setListingPhotos,
       findListing,
       addPet,
       updatePet,
@@ -1374,6 +1432,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       saveTripReport,
       addTripCheckin,
       addListing,
+      uploadPhotoForAccount,
+      setProfilePhoto,
+      setListingPhotos,
       findListing,
       addPet,
       updatePet,

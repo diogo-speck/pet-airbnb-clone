@@ -25,16 +25,11 @@ import {
   type PetSizeId,
   type SpeciesId,
 } from "@/app/components/pet/data";
-import { initials } from "@/app/components/pet/format";
+import { PhotoPicker, SafePhoto } from "@/app/components/pet/Photo";
 import useScrollToTop from "@/app/hooks/useScrollToTop";
 
-const AVATAR_TONES = [
-  "bg-coral-soft text-coral-dark",
-  "bg-sage text-moss",
-  "bg-sun/35 text-ink",
-];
-
 interface PetForm {
+  image: string | null;
   name: string;
   species: SpeciesId;
   size: PetSizeId;
@@ -44,6 +39,7 @@ interface PetForm {
 }
 
 const EMPTY_FORM: PetForm = {
+  image: null,
   name: "",
   species: "caes",
   size: "medio",
@@ -59,7 +55,8 @@ const labelClass =
 
 const PetsClient = () => {
   useScrollToTop();
-  const { pets, trips, addPet, updatePet, removePet, ready } = useDemo();
+  const { pets, trips, addPet, updatePet, removePet, ready, uploadPhoto, user } = useDemo();
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [form, setForm] = useState<PetForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -75,6 +72,7 @@ const PetsClient = () => {
 
   const openEdit = (pet: StoredPet) => {
     setForm({
+      image: pet.image ?? null,
       name: pet.name,
       species: pet.species,
       size: pet.size,
@@ -103,6 +101,7 @@ const PetsClient = () => {
     }
 
     const payload = {
+      image: form.image,
       name,
       species: form.species,
       size: form.size,
@@ -171,6 +170,32 @@ const PetsClient = () => {
             >
               <LuX size={18} aria-hidden="true" />
             </button>
+          </div>
+
+          <div className="mt-5">
+            <p className={labelClass}>Foto do pet (opcional)</p>
+            <PhotoPicker
+              busy={photoBusy}
+              src={form.image}
+              label="Foto do pet"
+              onPick={async (file) => {
+                if (!user || user.isGuest) {
+                  toast.error("Entre na sua conta para enviar a foto do pet.");
+                  return;
+                }
+                setPhotoBusy(true);
+                try {
+                  const url = await uploadPhoto("pet", file);
+                  setForm((current) => ({ ...current, image: url }));
+                  toast.success("Foto enviada. Salve o pet para guardar.");
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Não foi possível enviar a foto.");
+                } finally {
+                  setPhotoBusy(false);
+                }
+              }}
+              onRemove={() => setForm((current) => ({ ...current, image: null }))}
+            />
           </div>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -352,7 +377,7 @@ const PetsClient = () => {
         </div>
       ) : (
         <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {pets.map((pet, index) => {
+          {pets.map((pet) => {
             const SpeciesIcon =
               pet.species === "gatos"
                 ? LuCat
@@ -372,12 +397,8 @@ const PetsClient = () => {
                 className="flex flex-col rounded-[28px] border border-line bg-white p-5 shadow-[0_10px_30px_rgba(34,48,42,0.06)]"
               >
                 <div className="flex items-start gap-3.5">
-                  <span
-                    className={`grid h-14 w-14 shrink-0 place-items-center rounded-full text-base font-extrabold ${
-                      AVATAR_TONES[index % AVATAR_TONES.length]
-                    }`}
-                  >
-                    {initials(pet.name)}
+                  <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-2xl">
+                    <SafePhoto src={pet.image} alt={`Foto de ${pet.name}`} sizes="56px" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate font-display text-[25px] font-semibold leading-tight tracking-[-0.02em] text-ink">

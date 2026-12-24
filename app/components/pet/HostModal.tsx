@@ -1,10 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  LuCamera,
   LuCheck,
   LuMinus,
   LuPawPrint,
@@ -33,6 +33,7 @@ const LocationPicker = dynamic(
   },
 );
 import { useDemo } from "./DemoProvider";
+import { SafePhoto } from "./Photo";
 import {
   DESTINATIONS,
   EXOTIC_SPECIES_META,
@@ -50,69 +51,6 @@ import {
 } from "./data";
 
 const SERVICES: ServiceId[] = SERVICE_IDS;
-
-const COVERS: { src: string; label: string }[] = [
-  { src: "/images/pet/l1.jpg", label: "Quintal" },
-  { src: "/images/pet/l2.jpg", label: "Sala com gato" },
-  { src: "/images/pet/l4.jpg", label: "Pet sorridente" },
-  { src: "/images/pet/l5.jpg", label: "Casa de praia" },
-  { src: "/images/pet/l9.jpg", label: "Passeio" },
-  { src: "/images/pet/l10.jpg", label: "Cuidado em casa" },
-];
-
-const COVER_GALLERY: Record<string, string[]> = {
-  "/images/pet/l1.jpg": [
-    "/images/pet/int1.jpg",
-    "/images/pet/house1.jpg",
-    "/images/pet/dog1.jpg",
-    "/images/pet/cat4.jpg",
-  ],
-  "/images/pet/l2.jpg": [
-    "/images/pet/int3.jpg",
-    "/images/pet/cat2.jpg",
-    "/images/pet/cat3.jpg",
-    "/images/pet/int5.jpg",
-  ],
-  "/images/pet/l4.jpg": [
-    "/images/pet/int3.jpg",
-    "/images/pet/int5.jpg",
-    "/images/pet/dog1.jpg",
-    "/images/pet/dogcat.jpg",
-  ],
-  "/images/pet/l5.jpg": [
-    "/images/pet/beach.jpg",
-    "/images/pet/house1.jpg",
-    "/images/pet/dog2.jpg",
-    "/images/pet/int2.jpg",
-  ],
-  "/images/pet/l9.jpg": [
-    "/images/pet/dog2.jpg",
-    "/images/pet/dog1.jpg",
-    "/images/pet/dogcat.jpg",
-    "/images/pet/l3.jpg",
-  ],
-  "/images/pet/l10.jpg": [
-    "/images/pet/int3.jpg",
-    "/images/pet/cat1.jpg",
-    "/images/pet/dog1.jpg",
-    "/images/pet/int5.jpg",
-  ],
-  "/images/pet/l7.jpg": [
-    "/images/pet/int2.jpg",
-    "/images/pet/int4.jpg",
-    "/images/pet/dogcat.jpg",
-    "/images/pet/cat1.jpg",
-  ],
-};
-
-const DEFAULT_COVER: Record<ServiceId, string> = {
-  hospedagem: "/images/pet/l1.jpg",
-  creche: "/images/pet/l4.jpg",
-  passeio: "/images/pet/l9.jpg",
-  visita: "/images/pet/l10.jpg",
-  casa: "/images/pet/l7.jpg",
-  treino: "/images/pet/l9.jpg",
-};
 
 const inputClass =
   "w-full rounded-xl border-2 border-line bg-white px-4 py-3 text-sm font-semibold text-ink outline-none transition placeholder:font-normal placeholder:text-muted/70 focus:border-coral";
@@ -132,7 +70,7 @@ const HostModal = () => {
 const HostDialog = () => {
   const router = useRouter();
   const close = useHostModal((state) => state.onClose);
-  const { addListing } = useDemo();
+  const { addListing, uploadPhoto, user } = useDemo();
 
   const [service, setService] = useState<ServiceId>("hospedagem");
   const [city, setCity] = useState(DESTINATIONS[0].city);
@@ -144,7 +82,9 @@ const HostDialog = () => {
   const [capacity, setCapacity] = useState(2);
   const [accepts, setAccepts] = useState<"todos" | SpeciesId>("todos");
   const [yard, setYard] = useState(false);
-  const [cover, setCover] = useState(DEFAULT_COVER.hospedagem);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [specialties, setSpecialties] = useState<SpecialtyId[]>([]);
   const [exoticSpecies, setExoticSpecies] = useState<ExoticSpeciesId[]>([]);
@@ -207,7 +147,6 @@ const HostDialog = () => {
 
   const chooseService = (next: ServiceId) => {
     setService(next);
-    setCover(DEFAULT_COVER[next]);
     if (next === "passeio" || next === "visita") {
       setYard(false);
     }
@@ -220,7 +159,7 @@ const HostDialog = () => {
     return [service];
   };
 
-  const publish = () => {
+  const publish = async () => {
     const numericPrice = Math.round(Number(price.replace(",", ".")));
     const cleanTitle = title.trim();
     const cleanDescription = description.trim();
@@ -267,6 +206,23 @@ const HostDialog = () => {
       ).map((feature) => [feature.key, features[feature.key]]),
     ) as Record<NicheFeatureKey, boolean>;
 
+    let images: string[] = [];
+    if (photos.length > 0) {
+      if (!user || user.isGuest) {
+        setError("Entre na sua conta para enviar fotos, ou publique sem fotos por enquanto.");
+        return;
+      }
+      setPublishing(true);
+      try {
+        images = await Promise.all(photos.map((file) => uploadPhoto("espaco", file)));
+      } catch (uploadError) {
+        setPublishing(false);
+        setError(uploadError instanceof Error ? uploadError.message : "Não foi possível enviar as fotos.");
+        return;
+      }
+      setPublishing(false);
+    }
+
     const listing: PetListing = {
       id: `meu-espaco-${Date.now()}`,
       title: cleanTitle,
@@ -288,7 +244,7 @@ const HostDialog = () => {
       rating: 5,
       reviewCount: 0,
       isNew: true,
-      images: [cover, ...(COVER_GALLERY[cover] ?? []).filter((src) => src !== cover)],
+      images,
       capacity: hasExclusive ? 1 : capacity,
       species: hasExotic
         ? ["exoticos"]
@@ -326,8 +282,9 @@ const HostDialog = () => {
             : "Rotina combinada com o tutor",
       ],
       host: {
-        name: "Você",
-        avatar: "/images/avatars/voce.jpg",
+        id: user?.id,
+        name: user?.name ?? "Você",
+        avatar: user?.image ?? null,
         since: 2026,
         superhost: false,
         bio: "Novo anfitrião no HospedaPet. Este espaço foi publicado na plataforma.",
@@ -737,39 +694,51 @@ const HostDialog = () => {
           </section>
 
           <section>
-            <p className={labelClass}>Escolha uma foto de capa</p>
-            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-              {COVERS.map((item) => {
-                const selected = cover === item.src;
-
-                return (
+            <p className={labelClass}>Fotos do seu espaço (opcional)</p>
+            <p className="mb-3 text-xs leading-relaxed text-muted">
+              Envie fotos reais do lugar (até 8). Sem foto, o espaço aparece
+              com a tela cinza de &quot;ainda não tem imagem&quot; — nunca com
+              foto de outro lugar.
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              {photoPreviews.map((src, index) => (
+                <span key={src} className="relative block aspect-[4/3] w-28 overflow-hidden rounded-xl">
+                  <SafePhoto src={src} alt={`Foto ${index + 1} do seu espaço`} sizes="112px" />
                   <button
-                    key={item.src}
                     type="button"
-                    onClick={() => setCover(item.src)}
-                    aria-pressed={selected}
-                    aria-label={`Foto de capa: ${item.label}`}
-                    className={`group relative aspect-[4/3] overflow-hidden rounded-xl border-2 transition ${
-                      selected
-                        ? "border-coral ring-2 ring-coral/25"
-                        : "border-transparent hover:border-ink/20"
-                    }`}
+                    aria-label="Remover esta foto"
+                    onClick={() => {
+                      setPhotos((current) => current.filter((_, i) => i !== index));
+                      setPhotoPreviews((current) => current.filter((_, i) => i !== index));
+                    }}
+                    className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-white/95 text-coral-dark shadow"
                   >
-                    <Image
-                      src={item.src}
-                      alt=""
-                      fill
-                      sizes="120px"
-                      className="object-cover transition group-hover:scale-105"
-                    />
-                    {selected && (
-                      <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-coral text-white shadow">
-                        <LuCheck size={12} strokeWidth={3} aria-hidden="true" />
-                      </span>
-                    )}
+                    <LuX size={13} aria-hidden="true" />
                   </button>
-                );
-              })}
+                </span>
+              ))}
+              {photos.length < 8 && (
+                <label className="grid aspect-[4/3] w-28 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-line text-center text-xs font-extrabold text-coral-dark transition hover:border-coral">
+                  <span>
+                    <LuCamera size={20} className="mx-auto mb-1" aria-hidden="true" />
+                    Adicionar foto
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    aria-label="Adicionar fotos do espaço"
+                    className="hidden"
+                    onChange={(event) => {
+                      const files = Array.from(event.target.files ?? []).slice(0, 8 - photos.length);
+                      event.target.value = "";
+                      if (files.length === 0) return;
+                      setPhotos((current) => [...current, ...files]);
+                      setPhotoPreviews((current) => [...current, ...files.map((file) => URL.createObjectURL(file))]);
+                    }}
+                  />
+                </label>
+              )}
             </div>
           </section>
         </div>
@@ -798,10 +767,10 @@ const HostDialog = () => {
               </button>
               <button
                 type="button"
-                onClick={publish}
+                onClick={() => void publish()}
                 className="inline-flex h-12 items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
               >
-                Publicar espaço
+                {publishing ? "Enviando fotos…" : "Publicar espaço"}
               </button>
             </div>
           </div>

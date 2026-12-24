@@ -34,10 +34,12 @@ export async function POST(request: Request) {
     where: { userId_listingId: { userId: user.id, listingId } },
   });
 
-  if (existing) {
-    await prisma.favorite.delete({ where: { id: existing.id } });
-  } else {
+  // Intenção explícita quando enviada; sem ela, alterna (compatível).
+  const on = typeof body?.on === "boolean" ? body.on : !existing;
+  if (on && !existing) {
     await prisma.favorite.create({ data: { userId: user.id, listingId } });
+  } else if (!on && existing) {
+    await prisma.favorite.delete({ where: { id: existing.id } });
   }
 
   const favorites = await prisma.favorite.findMany({
@@ -48,6 +50,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     favorites: favorites.map((favorite) => favorite.listingId),
-    added: !existing,
+    added: on,
   });
 }

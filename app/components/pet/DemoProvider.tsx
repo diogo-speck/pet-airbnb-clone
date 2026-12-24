@@ -90,7 +90,7 @@ interface DemoContextValue {
   signUp: (input: { name: string; phone?: string; email: string; password: string }) => Promise<void>;
   logout: () => Promise<void>;
   isFavorite: (listingId: string) => boolean;
-  toggleFavorite: (listingId: string) => boolean;
+  toggleFavorite: (listingId: string) => Promise<boolean>;
   addTrip: (trip: Omit<StoredTrip, "id" | "createdAt">) => StoredTrip;
   cancelTrip: (tripId: string) => void;
   failoverTrip: (tripId: string) => Promise<void>;
@@ -212,8 +212,10 @@ async function supabaseApi<T>(path: string, init?: RequestInit): Promise<T> {
   const id = seg[2] ? decodeURIComponent(seg[2]) : "";
 
   if (resource === "favorites") {
-    // O estado otimista já foi aplicado: presente = favoritar.
-    const on = runtime.state.favorites.includes(body.listingId);
+    // A intenção vem explícita no corpo: ler runtime.state aqui pegava o
+    // estado anterior ao toggle (o setState otimista só sincroniza no
+    // efeito), invertendo favoritar/desfavoritar no banco.
+    const on = body.on === true;
     await account.setFavorite(session, body.listingId, on);
     const fresh = await fetchAccountState(session);
     return { favorites: fresh.favorites } as T;
@@ -332,8 +334,15 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     // persiste no navegador e migra para a conta ao entrar.
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     const resource = path.split("/").filter(Boolean)[1];
-    if (resource === "favorites")
-      return { favorites: runtime.state.favorites } as T;
+    if (resource === "favorites") {
+      // Eco pela intenção explícita: runtime.state ainda é o anterior.
+      const current = runtime.state.favorites.filter(
+        (id) => id !== body.listingId,
+      );
+      return {
+        favorites: body.on ? [body.listingId, ...current] : current,
+      } as T;
+    }
     if (resource === "trips") return { trip: body } as T;
     if (resource === "spaces") return { listing: body } as T;
     if (resource === "pets") return { pet: body } as T;
@@ -755,8 +764,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleFavorite = useCallback(
-    (listingId: string) => {
+    async (listingId: string) => {
       const willFavorite = !state.favorites.includes(listingId);
+      const previousFavorites = state.favorites;
 
       setState((previous) => ({
         ...previous,
@@ -765,22 +775,30 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
           : previous.favorites.filter((id) => id !== listingId),
       }));
 
-      void api<{ favorites: string[] }>("/api/favorites", {
-        method: "POST",
-        body: JSON.stringify({ listingId }),
-      })
-        .then((data) =>
-          setState((previous) => ({
-            ...previous,
-            favorites: data.favorites,
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          void refresh();
+      try {
+        const data = await api<{ favorites: string[] }>("/api/favorites", {
+          method: "POST",
+          body: JSON.stringify({ listingId, on: willFavorite }),
         });
-
-      return willFavorite;
+        setState((previous) => ({
+          ...previous,
+          favorites: data.favorites,
+        }));
+        return willFavorite;
+      } catch (error) {
+        // Sem sucesso falso: reverte o otimista e avisa.
+        setState((previous) => ({
+          ...previous,
+          favorites: previousFavorites,
+        }));
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível atualizar os favoritos.",
+        );
+        void refresh();
+        throw error;
+      }
     },
     [refresh, state.favorites],
   );

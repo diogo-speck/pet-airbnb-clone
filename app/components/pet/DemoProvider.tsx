@@ -20,7 +20,10 @@ import type {
   StoredTrip,
   TripMood,
 } from "@/lib/pet-types";
-import { fetchSupabaseCatalog } from "@/lib/supabase-catalog";
+import {
+  fetchCatalogFallback,
+  fetchSupabaseCatalog,
+} from "@/lib/supabase-catalog";
 import {
   account,
   ensureProfile,
@@ -142,6 +145,8 @@ const runtime: {
   session: SupabaseSession | null;
   state: DemoState;
 } = { mode: "local", session: null, state: EMPTY_STATE };
+
+let migrationInFlight: Promise<void> | null = null;
 
 const LOCAL_KEY = "hospedapet-demo-v1";
 const LEGACY_LOCAL_KEY = "colo-demo-v1";
@@ -369,6 +374,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
   const [authMode, setAuthMode] = useState<"server" | "supabase" | "local">("local");
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const applyWire = useCallback((wire: WireState) => {
     setUser(wire.user);
@@ -400,27 +406,169 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         fetchAccountState(session),
       ]);
       setUser(profile);
+      // Registros deste aparelho que ainda não chegaram ao banco
+      // (migração parcial) continuam visíveis ao lado dos da conta —
+      // nunca somem da tela só porque o login funcionou.
+      const local = loadLocal();
+      const mergeById = <T extends { id: string }>(remote: T[], extra?: T[]) => {
+        const ids = new Set(remote.map((item) => item.id));
+        return [...remote, ...(extra ?? []).filter((item) => !ids.has(item.id))];
+      };
       setState({
-        favorites: accountState.favorites,
-        trips: accountState.trips,
-        listings: catalog,
+        favorites: [
+          ...new Set([
+            ...accountState.favorites,
+            ...(local?.favorites ?? []),
+          ]),
+        ],
+        trips: mergeById(accountState.trips, local?.trips),
+        listings: mergeById(catalog, local?.ownListings),
         blocks: accountState.blocks.map((block) => ({
           listingId: block.listingId,
           startDate: new Date(block.startDate),
           endDate: new Date(block.endDate),
         })),
-        pets: accountState.pets,
-        conversations: accountState.conversations,
-        meetGreets: accountState.meetGreets,
-        userReviews: accountState.userReviews,
+        pets: mergeById(accountState.pets, local?.pets),
+        conversations: mergeById(
+          accountState.conversations,
+          local?.conversations,
+        ),
+        meetGreets: mergeById(accountState.meetGreets, local?.meetGreets),
+        userReviews: mergeById(accountState.userReviews, local?.userReviews),
       });
+    },
+    [],
+  );
+
+  const migrateLocal = useCallback(
+    (session: SupabaseSession, catalog?: PetListing[]) => {
+      // Uma migração por vez: aberturas/cliques simultâneos não
+      // duplicam mensagens nem disputam a cópia local.
+      migrationInFlight ??= migrateLocalOnce(session, catalog).finally(() => {
+        migrationInFlight = null;
+      });
+      return migrationInFlight;
+    },
+    [],
+  );
+
+  const migrateLocalOnce = useCallback(
+    async (session: SupabaseSession, catalog?: PetListing[]) => {
+    const local = loadLocal();
+    if (!local) return;
+    const catalogIds = new Set(
+      (catalog ?? runtime.state.listings).map((l) => l.id),
+    );
+    // Só remove do aparelho o que realmente chegou ao banco. O que
+    // falhar continua salvo localmente para tentar de novo no próximo
+    // login — nunca apagar a única cópia em silêncio.
+    const remaining: LocalSnapshot = {
+      favorites: [],
+      trips: [],
+      ownListings: [],
+      pets: [],
+      conversations: [],
+      meetGreets: [],
+      userReviews: [],
+    };
+    let failures = 0;
+    const attempt = async (run: () => Promise<unknown>, keep: () => void) => {
+      try {
+        await run();
+      } catch {
+        failures += 1;
+        keep();
+      }
+    };
+    for (const listing of local.ownListings) {
+      if (!catalogIds.has(listing.id)) {
+        await attempt(
+          () => account.addListing(session, listing),
+          () => remaining.ownListings.push(listing),
+        );
+      }
+    }
+    for (const pet of local.pets) {
+      await attempt(
+        () => account.addPet(session, pet),
+        () => remaining.pets.push(pet),
+      );
+    }
+    for (const listingId of local.favorites) {
+      await attempt(
+        () => account.setFavorite(session, listingId, true),
+        () => remaining.favorites.push(listingId),
+      );
+    }
+    for (const trip of local.trips) {
+      await attempt(
+        () => account.addTrip(session, trip),
+        () => remaining.trips.push(trip),
+      );
+    }
+    for (const meetGreet of local.meetGreets) {
+      await attempt(
+        () => account.scheduleMeetGreet(session, meetGreet),
+        () => remaining.meetGreets.push(meetGreet),
+      );
+    }
+    for (const review of local.userReviews) {
+      await attempt(
+        () => account.addReview(session, review),
+        () => remaining.userReviews.push(review),
+      );
+    }
+    for (const conversation of local.conversations) {
+      const id = await account
+        .ensureConversation(session, conversation.listingId)
+        .catch(() => null);
+      if (!id) {
+        failures += 1;
+        remaining.conversations.push(conversation);
+        continue;
+      }
+      // Só as mensagens que falharam ficam no aparelho: reenviar as
+      // que já chegaram duplicaria a conversa no banco.
+      const unsent: ChatMessage[] = [];
+      for (const message of conversation.messages) {
+        if (message.from === "tutor") {
+          await account.sendMessage(session, id, message.text).catch(() => {
+            unsent.push(message);
+          });
+        }
+      }
+      if (unsent.length > 0) {
+        failures += 1;
+        remaining.conversations.push({ ...conversation, messages: unsent });
+      }
+    }
+    const hasRemaining =
+      remaining.favorites.length +
+        remaining.trips.length +
+        remaining.ownListings.length +
+        remaining.pets.length +
+        remaining.conversations.length +
+        remaining.meetGreets.length +
+        remaining.userReviews.length >
+      0;
+    saveLocal(hasRemaining ? remaining : null);
+    if (failures > 0) {
+      setSyncError(
+        "Alguns registros deste aparelho ainda não foram para o banco. Eles continuam salvos aqui e serão tentados de novo ao entrar.",
+      );
+      toast.error(
+        "Alguns registros locais não sincronizaram e foram mantidos neste aparelho.",
+      );
+    }
     },
     [],
   );
 
   const refresh = useCallback(async () => {
     // 1) Servidor próprio (dev/produção com Prisma): caminho original.
-    try {
+    // Com Supabase configurado (Space/APK) não há servidor: pular a
+    // sonda evita uma requisição morta a cada abertura.
+    if (!supabaseConfig()) try {
       const response = await fetch("/api/state", { cache: "no-store" });
       if (response.ok) {
         const wire = (await response.json()) as WireState;
@@ -436,7 +584,16 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       // Sem servidor: segue para Supabase/local abaixo.
     }
 
-    const catalog = (await fetchSupabaseCatalog().catch(() => null)) ?? [];
+    const catalogResult = await fetchSupabaseCatalog().catch(() => null);
+    const catalog =
+      catalogResult ?? (await fetchCatalogFallback().catch(() => null)) ?? [];
+    if (supabaseConfig() && !catalogResult) {
+      setSyncError(
+        "Sem conexão com o banco agora — mostrando a cópia local. Seus registros da conta não foram apagados.",
+      );
+    } else {
+      setSyncError(null);
+    }
 
     // 2) Supabase configurado: catálogo do banco + conta/escrita reais.
     if (supabaseConfig()) {
@@ -445,11 +602,46 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       runtime.session = session;
       if (session) {
         try {
+          // Registros locais que não migraram antes tentam de novo a
+          // cada abertura com sessão — sem precisar sair e entrar.
+          await migrateLocal(session, catalog);
           await applyAccount(session, catalog);
           setReady(true);
           return;
         } catch {
-          runtime.session = null;
+          // Não derruba a sessão nem finge conta vazia: mantém o usuário
+          // reconhecido, mostra a cópia local e avisa que a leitura falhou.
+          setSyncError(
+            "Sua conta foi reconhecida, mas não consegui ler seus registros do banco agora. Nada foi apagado — toque em tentar de novo.",
+          );
+          const local = loadLocal();
+          setUser((previous) =>
+            previous ?? {
+              id: session.userId,
+              name: session.email?.split("@")[0] ?? "Tutor",
+              email: session.email,
+              phone: null,
+              isGuest: false,
+              image: null,
+            },
+          );
+          setState({
+            favorites: local?.favorites ?? [],
+            trips: local?.trips ?? [],
+            listings: [
+              ...(local?.ownListings ?? []).filter(
+                (own) => !catalog.some((item) => item.id === own.id),
+              ),
+              ...catalog,
+            ],
+            blocks: [],
+            pets: local?.pets ?? [],
+            conversations: local?.conversations ?? [],
+            meetGreets: local?.meetGreets ?? [],
+            userReviews: local?.userReviews ?? [],
+          });
+          setReady(true);
+          return;
         }
       }
       // Visitante: catálogo do banco, dados dele no navegador.
@@ -489,7 +681,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       userReviews: local?.userReviews ?? [],
     });
     setReady(true);
-  }, [applyAccount, applyWire, setMode]);
+  }, [applyAccount, applyWire, migrateLocal, setMode]);
 
   useEffect(() => {
     // Carrega o estado da conta após montar.
@@ -515,50 +707,14 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     });
   }, [ready, state]);
 
-  const migrateLocal = useCallback(async (session: SupabaseSession) => {
-    const local = loadLocal();
-    if (!local) return;
-    const catalogIds = new Set(runtime.state.listings.map((l) => l.id));
-    const ignore = () => undefined;
-    for (const listing of local.ownListings) {
-      if (!catalogIds.has(listing.id)) {
-        await account.addListing(session, listing).catch(ignore);
-      }
-    }
-    for (const pet of local.pets) await account.addPet(session, pet).catch(ignore);
-    for (const listingId of local.favorites) {
-      await account.setFavorite(session, listingId, true).catch(ignore);
-    }
-    for (const trip of local.trips) await account.addTrip(session, trip).catch(ignore);
-    for (const meetGreet of local.meetGreets) {
-      await account.scheduleMeetGreet(session, meetGreet).catch(ignore);
-    }
-    for (const review of local.userReviews) {
-      await account.addReview(session, review).catch(ignore);
-    }
-    for (const conversation of local.conversations) {
-      const id = await account
-        .ensureConversation(session, conversation.listingId)
-        .catch(() => null);
-      if (!id) continue;
-      for (const message of conversation.messages) {
-        if (message.from === "tutor") {
-          await account.sendMessage(session, id, message.text).catch(ignore);
-        }
-      }
-    }
-    saveLocal(null);
-  }, []);
-
   const signIn = useCallback(
     async (email: string, password: string) => {
       const session = await supabaseSignIn(email, password);
       runtime.session = session;
       await ensureProfile(session);
-      await migrateLocal(session);
       await refresh();
     },
-    [migrateLocal, refresh],
+    [refresh],
   );
 
   const signUp = useCallback(
@@ -571,10 +727,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const session = await supabaseSignUp(input.email, input.password);
       runtime.session = session;
       await ensureProfile(session, input.name, input.phone);
-      await migrateLocal(session);
       await refresh();
     },
-    [migrateLocal, refresh],
+    [refresh],
   );
 
   const logout = useCallback(async () => {
@@ -1215,7 +1370,45 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
+  return (
+    <DemoContext.Provider value={value}>
+      {syncError ? (
+        <div
+          role="alert"
+          style={{
+            display: "flex",
+            gap: 12,
+            alignItems: "center",
+            justifyContent: "center",
+            flexWrap: "wrap",
+            padding: "84px 16px 10px",
+            background: "#fff3cd",
+            color: "#664d03",
+            fontSize: 14,
+            textAlign: "center",
+          }}
+        >
+          <span>{syncError}</span>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            style={{
+              border: "1px solid #664d03",
+              borderRadius: 999,
+              padding: "4px 12px",
+              fontWeight: 600,
+              cursor: "pointer",
+              background: "transparent",
+              color: "inherit",
+            }}
+          >
+            Tentar de novo
+          </button>
+        </div>
+      ) : null}
+      {children}
+    </DemoContext.Provider>
+  );
 }
 
 export function useDemo() {

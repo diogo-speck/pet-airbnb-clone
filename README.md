@@ -102,24 +102,27 @@ Passos: crie o projeto no Supabase, defina `DATABASE_URL` (pooler) e `DIRECT_URL
 
 Para uma demonstração ou MVP, **Vercel Hobby + Supabase** é o caminho mais rápido e gratuito; para uso comercial na Vercel, considere o plano Pro ou uma das alternativas acima.
 
-## App Android (demo)
+## App Android (APK)
 
-A versão Android usa **Capacitor** e fica na pasta `android/`. O app carrega o site HospedaPet publicado, então banco de dados (Supabase/PostgreSQL) e autenticação (e-mail e senha) continuam os mesmos do site: não há dados locais nem cadastro paralelo.
+A versão Android usa **Capacitor** e fica na pasta `android/`. O APK carrega a exportação estática do HospedaPet embarcada no próprio app (sem depender de site publicado) e fala direto com o **mesmo Supabase** do Space/site: catálogo, login por e-mail e senha e escrita real (pets, favoritos, reservas, mensagens, Meet & Greet, avaliações e publicar espaço). Entrar com a mesma conta no app traz os registros gravados no banco; o que ainda fica só no aparelho é o uso como visitante (sem login), que migra para a conta ao entrar.
 
-Requisitos para gerar o APK: Node.js 20.9+, JDK 21 e Android SDK (Android Studio ou `sdkmanager`).
+Requisitos para gerar o APK: Node.js 20.9+, JDK 21 e Android SDK (Android Studio ou `sdkmanager` com platform/build-tools do `compileSdk` em `android/variables.gradle`).
 
 ```bash
 pnpm install
-# Opcional: aponte para o site publicado (use https em aparelho real)
-export CAPACITOR_SERVER_URL="https://seu-hospedapet.vercel.app"
-pnpm android:sync
-pnpm android:build        # gera android/app/build/outputs/apk/debug/app-debug.apk
+# Chave anon/publishable do projeto Supabase (pública por desenho, o
+# RLS protege; nunca use service_role nem a senha do banco)
+export NEXT_PUBLIC_SUPABASE_ANON_KEY="sua-chave-anon-publishable"
+# NEXT_PUBLIC_SUPABASE_URL é opcional: o padrão é o projeto hospedapet
+pnpm android:sync     # gera a exportação estática (out/) e sincroniza
+pnpm android:build    # gera android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-- Sem `CAPACITOR_SERVER_URL`, o app usa `http://10.0.2.2:3000`, que é o `pnpm dev` do seu computador visto pelo emulador Android.
+- `pnpm android:static` sozinho gera só a exportação estática em `out/` (a variante sem rotas de servidor fica em `android/static-overlay/` + `scripts/build-android-static.mjs`; a fonte da `main` não muda).
+- Para desenvolver contra um servidor Next.js em vez do bundle, defina `CAPACITOR_SERVER_URL` (ex.: `http://10.0.2.2:3000` no emulador) antes do `pnpm android:sync`.
 - `pnpm android:open` abre o projeto no Android Studio para rodar em aparelho ou gerar um APK/AAB assinado (Build → Generate Signed Bundle/APK).
-- O APK `debug` é para demonstração. Para publicar na Play Store, gere o build assinado no Android Studio.
-- Se o servidor não responder, o app mostra uma tela local de aviso (não fica em branco).
+- O APK `debug` é instalável direto no aparelho (permita instalar de fontes desconhecidas), mas não é build de loja. Para publicar na Play Store, gere o build assinado no Android Studio.
+- Pagamento segue simulado e a confirmação de e-mail do Supabase Auth está desligada para a demo — revisitar antes de uso real. O projeto Supabase gratuito pode pausar por baixa atividade; se pausar, login e escrita param até reativar no painel.
 - O `android/` já vem com ícone e splash do HospedaPet nas cores da marca.
 
 ## Rotas principais

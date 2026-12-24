@@ -22,9 +22,10 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "android:sync": "cap sync android",
+    "android:sync": "pnpm android:static && cap sync android",
     "android:open": "cap open android",
-    "android:build": "cd android && ./gradlew assembleDebug"
+    "android:build": "cd android && ./gradlew assembleDebug",
+    "android:static": "node scripts/build-android-static.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

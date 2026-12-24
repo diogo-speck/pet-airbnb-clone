@@ -102,6 +102,25 @@ describe("supabaseCatalogConfig", () => {
       }),
     ).toEqual({ url: "https://x.supabase.co", anonKey: "anon" });
   });
+
+  it("extracts api_key when the build embedded the helper JSON", () => {
+    // Regressão 23/12/2026: NEXT_PUBLIC_SUPABASE_ANON_KEY recebeu a
+    // saída JSON inteira do helper e o Supabase respondeu
+    // "Invalid API key" no Space e no APK.
+    expect(
+      supabaseCatalogConfig({
+        NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY:
+          '{"name": "anon", "api_key": "chave-de-verdade"}',
+      }),
+    ).toEqual({ url: "https://x.supabase.co", anonKey: "chave-de-verdade" });
+    expect(
+      supabaseCatalogConfig({
+        NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "  'chave-com-aspas'  ",
+      }),
+    ).toEqual({ url: "https://x.supabase.co", anonKey: "chave-com-aspas" });
+  });
 });
 
 describe("toPetListing", () => {

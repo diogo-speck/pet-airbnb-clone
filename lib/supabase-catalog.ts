@@ -21,7 +21,7 @@ import type {
  *
  * Sem configuração ou com a API fora do ar, retorna null e quem chama
  * mantém os dados locais/servidor como fallback. Escrita do usuário
- * A escrita do usuário fica em lib/supabase-account.ts.
+ * (reserva, favorito, pet, mensagem) não passa por aqui.
  */
 
 export interface SupabaseCatalogConfig {
@@ -29,11 +29,49 @@ export interface SupabaseCatalogConfig {
   anonKey: string;
 }
 
+/**
+ * Normaliza a chave anon/publishable vinda do build. Aceita a chave
+ * pura e também o JSON {"name":"anon","api_key":"..."} que a
+ * Management API/helper devolve — embutir esse JSON inteiro como
+ * chave faz o Supabase responder "Invalid API key" (23/12/2026).
+ */
+export function normalizeSupabaseAnonKey(
+  raw: string | undefined,
+): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim().replace(/^["']|["']$/g, "");
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as { api_key?: unknown };
+      return typeof parsed.api_key === "string" && parsed.api_key.trim()
+        ? parsed.api_key.trim()
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  return trimmed;
+}
+
 export function supabaseCatalogConfig(
-  env: Record<string, string | undefined> = process.env,
+  env?: Record<string, string | undefined>,
 ): SupabaseCatalogConfig | null {
-  const url = env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
-  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Acesso direto a process.env.NEXT_PUBLIC_*: é o que o Next embute
+  // no bundle do navegador em tempo de build (process.env inteiro não).
+  const url = (env
+    ? env.NEXT_PUBLIC_SUPABASE_URL
+    : process.env.NEXT_PUBLIC_SUPABASE_URL
+  )?.trim().replace(/\/$/, "");
+  const anonKey = normalizeSupabaseAnonKey(
+    env
+      ? env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
 
   if (!url || !anonKey) {
     return null;
@@ -175,7 +213,8 @@ export function toPetListing(row: SupabaseListingRow): PetListing {
     yard: row.yard,
     amenities: parseJson<string[]>(row.amenities, []),
     host,
-    reviews: (row.reviews ?? []).map((review) => ({
+    reviews: (row.reviews ?? [])
+      .map((review) => ({
         id: review.id,
         author: review.author,
         pet: review.pet,
@@ -247,6 +286,25 @@ export async function fetchSupabaseCatalog(
       return null;
     }
 
+    return rows.map(toPetListing);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Cópia local do catálogo (public/catalog-fallback.json), usada quando
+ * o banco não responde: a vitrine continua de pé e o aviso de conexão
+ * não promete uma cópia que não aparece.
+ */
+export async function fetchCatalogFallback(
+  fetchImpl: typeof fetch = fetch,
+): Promise<PetListing[] | null> {
+  try {
+    const response = await fetchImpl("catalog-fallback.json");
+    if (!response.ok) return null;
+    const rows = (await response.json()) as SupabaseListingRow[];
+    if (!Array.isArray(rows) || rows.length === 0) return null;
     return rows.map(toPetListing);
   } catch {
     return null;

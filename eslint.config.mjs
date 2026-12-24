@@ -6,6 +6,8 @@ const eslintConfig = [
   {
     ignores: [
       ".next/**",
+      "out/**",
+      ".android-build/**",
       "coverage/**",
       "node_modules/**",
       "next-env.d.ts",

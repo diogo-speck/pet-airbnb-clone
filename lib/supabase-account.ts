@@ -8,8 +8,12 @@ import type {
   StoredTrip,
 } from "@/lib/pet-types";
 import {
+  HOST_COLUMNS,
+  REVIEW_COLUMNS,
   supabaseCatalogConfig,
+  toPetListing,
   type SupabaseCatalogConfig,
+  type SupabaseListingRow,
 } from "@/lib/supabase-catalog";
 
 /**
@@ -163,6 +167,12 @@ export function translateDbError(raw: string, status?: number): string {
   if (text.includes("duplicate key") || text.includes("unique constraint")) {
     return "Isso já estava salvo na sua conta.";
   }
+  if (text.includes("reserva_futura")) {
+    return "Este espaço tem reserva futura e não pode ser excluído agora. Pause o espaço ou aguarde a reserva terminar.";
+  }
+  if (text.includes("espaco_nao_encontrado")) {
+    return "Espaço não encontrado nesta conta.";
+  }
   if (text.includes("foreign key")) {
     return "Esse registro aponta para algo que não existe mais.";
   }
@@ -290,6 +300,8 @@ export interface AccountState {
   meetGreets: StoredMeetGreet[];
   userReviews: StoredReview[];
   blocks: { listingId: string; startDate: string; endDate: string }[];
+  /** Espaços do próprio usuário, incluindo pausados (fora do catálogo). */
+  myListings: PetListing[];
 }
 
 type Row = Record<string, unknown>;
@@ -333,8 +345,16 @@ export async function fetchAccountState(
   session: SupabaseSession,
 ): Promise<AccountState> {
   const uid = session.userId;
-  const [favorites, trips, pets, conversations, meetGreets, reviews, blocks] =
-    await Promise.all([
+  const [
+    favorites,
+    trips,
+    pets,
+    conversations,
+    meetGreets,
+    reviews,
+    blocks,
+    myListings,
+  ] = await Promise.all([
       rest<Row[]>(session, `Favorite?select=listingId&userId=eq.${eq(uid)}&order=createdAt.desc`),
       rest<Row[]>(session, `Reservation?select=*&userId=eq.${eq(uid)}&order=createdAt.desc`),
       rest<Row[]>(session, `Pet?select=*&userId=eq.${eq(uid)}&order=createdAt.asc`),
@@ -348,6 +368,12 @@ export async function fetchAccountState(
         method: "POST",
         body: "{}",
       }).catch(() => []),
+      rest<SupabaseListingRow[]>(
+        session,
+        `Listing?select=${encodeURIComponent(
+          `*,host:User(${HOST_COLUMNS}),reviews:Review(${REVIEW_COLUMNS})`,
+        )}&userId=eq.${eq(uid)}&order=createdAt.desc`,
+      ).catch(() => [] as SupabaseListingRow[]),
     ]);
 
   return {
@@ -403,6 +429,7 @@ export async function fetchAccountState(
       createdAt: str(row.createdAt),
     })),
     blocks,
+    myListings: myListings.map(toPetListing),
   };
 }
 
@@ -605,7 +632,89 @@ export const account = {
       body: JSON.stringify({ ...review, userId: session.userId }),
     });
   },
+
+  /** Edita os campos principais do próprio espaço (RLS: só o dono). */
+  async updateListing(
+    session: SupabaseSession,
+    listingId: string,
+    patch: Partial<
+      Pick<
+        PetListing,
+        | "title"
+        | "description"
+        | "city"
+        | "state"
+        | "neighborhood"
+        | "price"
+        | "capacity"
+        | "yard"
+        | "images"
+      >
+    >,
+  ) {
+    const body: Row = { ...patch };
+    if (patch.images) body.images = JSON.stringify(patch.images);
+    const rows = await rest<Row[]>(
+      session,
+      `Listing?id=eq.${eq(listingId)}&userId=eq.${eq(session.userId)}`,
+      { method: "PATCH", body: JSON.stringify(body) },
+    );
+    if (!rows[0]) throw new Error("Espaço não encontrado nesta conta.");
+  },
+
+  async setListingPaused(
+    session: SupabaseSession,
+    listingId: string,
+    paused: boolean,
+  ) {
+    const rows = await rest<Row[]>(
+      session,
+      `Listing?id=eq.${eq(listingId)}&userId=eq.${eq(session.userId)}`,
+      { method: "PATCH", body: JSON.stringify({ paused }) },
+    );
+    if (!rows[0]) throw new Error("Espaço não encontrado nesta conta.");
+  },
+
+  /**
+   * Exclui o próprio espaço via RPC: com reserva futura o banco recusa
+   * (reserva_futura) em vez de apagar a reserva do hóspede em silêncio.
+   */
+  async deleteListing(session: SupabaseSession, listingId: string) {
+    await rest(session, "rpc/delete_my_listing", {
+      method: "POST",
+      body: JSON.stringify({ p_listing_id: listingId }),
+    });
+  },
+
+  /** Reservas recebidas nos espaços do usuário (RPC sem e-mail/telefone). */
+  async hostReservations(
+    session: SupabaseSession,
+  ): Promise<HostReservation[]> {
+    const data = await rest<unknown>(session, "rpc/host_reservations", {
+      method: "POST",
+      body: "{}",
+    });
+    return Array.isArray(data) ? (data as HostReservation[]) : [];
+  },
 };
+
+export interface HostReservation {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  listingPaused: boolean;
+  guestName: string;
+  guestImage: string | null;
+  petNames: string[];
+  pets: number;
+  service: string | null;
+  startDate: string;
+  endDate: string;
+  nights: number;
+  totalPrice: number;
+  careNotes: string | null;
+  createdAt: string;
+}
 
 export function listingToRow(userId: string, listing: PetListing): Row {
   return {
@@ -628,6 +737,7 @@ export function listingToRow(userId: string, listing: PetListing): Row {
     rating: listing.rating,
     reviewCount: listing.reviewCount,
     isNew: Boolean(listing.isNew),
+    paused: Boolean(listing.paused),
     images: JSON.stringify(listing.images),
     capacity: listing.capacity,
     species: JSON.stringify(listing.species),
@@ -657,4 +767,164 @@ export function listingToRow(userId: string, listing: PetListing): Row {
     vetStudent: Boolean(listing.vetStudent),
     exclusiveOnly: Boolean(listing.exclusiveOnly),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Esqueci minha senha (Supabase Auth)                                 */
+/* ------------------------------------------------------------------ */
+
+/** Deep link do APK: o e-mail de recuperação abre o app neste scheme. */
+export const RECOVERY_DEEP_LINK = "app.hospedapet.demo://redefinir-senha";
+
+function isNativeApp(): boolean {
+  try {
+    const capacitor = (
+      window as unknown as {
+        Capacitor?: { isNativePlatform?: () => boolean };
+      }
+    ).Capacitor;
+    return Boolean(capacitor?.isNativePlatform?.());
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Para onde o link do e-mail volta: no APK, o deep link que abre o app;
+ * na web, a página /redefinir-senha da própria origem. Os dois destinos
+ * precisam estar na allowlist do Auth (uri_allow_list do projeto).
+ */
+export function passwordRecoveryRedirect(): string {
+  if (isNativeApp()) return RECOVERY_DEEP_LINK;
+  return `${window.location.origin}/redefinir-senha`;
+}
+
+/**
+ * Pede o e-mail de recuperação. Só resolve quando a API aceita o pedido;
+ * erro de rede/limite vira exceção pt-BR (nada de sucesso falso). A
+ * resposta do Supabase é a mesma exista ou não a conta, e a tela usa
+ * mensagem genérica — não revela se o e-mail está cadastrado.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const config = requireConfig();
+  const redirectTo = passwordRecoveryRedirect();
+  let response: Response;
+  try {
+    response = await fetch(
+      `${config.url}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`,
+      {
+        method: "POST",
+        headers: {
+          apikey: config.anonKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email: email.trim() }),
+      },
+    );
+  } catch {
+    throw new Error(
+      "Sem conexão agora. Confira a internet e tente de novo.",
+    );
+  }
+  if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as AuthResponse;
+    const raw = data.msg ?? data.message ?? data.error_description ?? "";
+    throw new Error(translateAuthError(raw));
+  }
+}
+
+export interface RecoveryTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+/**
+ * Extrai os tokens de recuperação de uma URL de retorno (fragmento do
+ * fluxo implícito do Supabase, ou query). Devolve também o erro quando
+ * o link expirou/já foi usado (error_code=otp_expired etc.).
+ */
+export function parseRecoveryUrl(url: string): {
+  tokens: RecoveryTokens | null;
+  error: string | null;
+} {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { tokens: null, error: null };
+  }
+  const fragment = new URLSearchParams(parsed.hash.replace(/^#/, ""));
+  const get = (key: string) =>
+    fragment.get(key) ?? parsed.searchParams.get(key);
+
+  const errorCode = get("error_code") ?? get("error");
+  if (errorCode) {
+    return {
+      tokens: null,
+      error:
+        errorCode === "otp_expired"
+          ? "Este link expirou ou já foi usado. Peça um novo e-mail de recuperação."
+          : "Este link de recuperação não é válido. Peça um novo e-mail.",
+    };
+  }
+
+  const accessToken = get("access_token");
+  const refreshToken = get("refresh_token");
+  const type = get("type");
+  if (accessToken && refreshToken && (type === "recovery" || !type)) {
+    return { tokens: { accessToken, refreshToken }, error: null };
+  }
+  return { tokens: null, error: null };
+}
+
+/**
+ * Troca a senha usando o token de recuperação do link e já deixa a
+ * sessão salva (a pessoa entra direto com a senha nova).
+ */
+export async function completePasswordReset(
+  tokens: RecoveryTokens,
+  newPassword: string,
+): Promise<SupabaseSession> {
+  const config = requireConfig();
+  let response: Response;
+  try {
+    response = await fetch(`${config.url}/auth/v1/user`, {
+      method: "PUT",
+      headers: {
+        apikey: config.anonKey,
+        Authorization: `Bearer ${tokens.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ password: newPassword }),
+    });
+  } catch {
+    throw new Error(
+      "Sem conexão agora. Confira a internet e tente de novo.",
+    );
+  }
+  const data = (await response.json().catch(() => ({}))) as AuthResponse & {
+    id?: string;
+    email?: string;
+  };
+  if (!response.ok) {
+    const raw = data.msg ?? data.message ?? data.error_description ?? "";
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(
+        "Este link expirou ou já foi usado. Peça um novo e-mail de recuperação.",
+      );
+    }
+    throw new Error(translateAuthError(raw));
+  }
+
+  const session: SupabaseSession = {
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+    // O token do link tem a validade normal da sessão (1h); o refresh
+    // renova a partir daí como em qualquer login.
+    expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    userId: data.id ?? "",
+    email: data.email ?? null,
+  };
+  saveSession(session);
+  return session;
 }

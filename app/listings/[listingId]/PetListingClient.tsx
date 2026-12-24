@@ -651,6 +651,17 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
 
       <Gallery images={listing.images} title={listing.title} />
 
+      {listing.paused && (
+        <p
+          role="status"
+          className="mt-6 rounded-2xl bg-ink px-5 py-4 text-sm font-bold leading-relaxed text-cream"
+        >
+          {isOwnListing
+            ? "Este espaço está pausado: ele saiu do catálogo, da busca e do mapa. Reative quando quiser na Área do anfitrião."
+            : "Este espaço está pausado pelo anfitrião e não recebe reservas no momento."}
+        </p>
+      )}
+
       {isOwnListing && (
         <section className="mt-6 rounded-[28px] border border-line bg-white p-5">
           <h2 className="font-display text-[24px] font-semibold tracking-[-0.02em] text-ink">
@@ -1062,7 +1073,17 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
 
         <aside className="order-first md:order-last md:col-span-3">
           <div className="md:sticky md:top-28">
-            <BookingCard listing={listing} />
+            {listing.paused && !isOwnListing ? (
+              <div className="rounded-[28px] border border-line bg-white p-6 text-sm leading-relaxed text-muted">
+                <p className="font-extrabold text-ink">Espaço pausado</p>
+                <p className="mt-1">
+                  O anfitrião pausou este espaço, então não dá para reservar
+                  agora. Que tal outro cantinho por perto?
+                </p>
+              </div>
+            ) : (
+              <BookingCard listing={listing} />
+            )}
           </div>
         </aside>
       </div>

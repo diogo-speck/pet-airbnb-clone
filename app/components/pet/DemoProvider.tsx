@@ -32,9 +32,13 @@ import {
   signIn as supabaseSignIn,
   signOut as supabaseSignOut,
   signUp as supabaseSignUp,
+  parseRecoveryUrl,
   supabaseConfig,
+  type HostReservation,
   type SupabaseSession,
 } from "@/lib/supabase-account";
+
+export type { HostReservation } from "@/lib/supabase-account";
 import {
   deletePhoto,
   uploadPhoto,
@@ -105,6 +109,28 @@ interface DemoContextValue {
     input: { water: boolean; food: boolean; mood: TripMood; note?: string },
   ) => Promise<void>;
   addListing: (listing: PetListing) => Promise<void>;
+  /** Espaços do usuário (inclui pausados e os criados neste aparelho). */
+  myListings: PetListing[];
+  updateListing: (
+    listingId: string,
+    patch: Partial<
+      Pick<
+        PetListing,
+        | "title"
+        | "description"
+        | "city"
+        | "state"
+        | "neighborhood"
+        | "price"
+        | "capacity"
+        | "yard"
+        | "images"
+      >
+    >,
+  ) => Promise<void>;
+  setListingPaused: (listingId: string, paused: boolean) => Promise<void>;
+  deleteListing: (listingId: string) => Promise<void>;
+  hostReservations: () => Promise<HostReservation[]>;
   uploadPhoto: (kind: PhotoKind, file: File) => Promise<string>;
   setProfilePhoto: (file: File | null) => Promise<void>;
   setListingPhotos: (listingId: string, images: string[]) => Promise<void>;
@@ -482,7 +508,10 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
           ]),
         ],
         trips: mergeById(accountState.trips, local?.trips),
-        listings: mergeById(catalog, local?.ownListings),
+        listings: mergeById(
+          mergeById(accountState.myListings, catalog),
+          local?.ownListings,
+        ),
         blocks: accountState.blocks.map((block) => ({
           listingId: block.listingId,
           startDate: new Date(block.startDate),
@@ -742,6 +771,57 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     });
     setReady(true);
   }, [applyAccount, applyWire, migrateLocal, setMode]);
+
+  useEffect(() => {
+    // Deep link do e-mail de recuperação no APK
+    // (app.hospedapet.demo://redefinir-senha#access_token=...): o plugin
+    // nativo DeepLink entrega a URL e a gente leva para a tela de nova
+    // senha com os tokens no fragmento, que ela limpa da URL ao ler.
+    const capacitor = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: {
+            DeepLink?: {
+              getLaunchUrl: () => Promise<{ url?: string }>;
+              addListener: (
+                event: string,
+                handler: (data: { url?: string }) => void,
+              ) => Promise<{ remove: () => void }>;
+            };
+          };
+        };
+      }
+    ).Capacitor;
+    const deepLink = capacitor?.Plugins?.DeepLink;
+    if (!capacitor?.isNativePlatform?.() || !deepLink) return;
+
+    const openRecovery = (url?: string) => {
+      if (!url) return;
+      const { tokens, error } = parseRecoveryUrl(url);
+      if (!tokens && !error) return;
+      const hash = url.includes("#") ? url.slice(url.indexOf("#")) : "";
+      if (!window.location.pathname.startsWith("/redefinir-senha")) {
+        // Navegação completa de propósito: os tokens viajam no fragmento
+        // e a exportação estática serve a página direto.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign(`/redefinir-senha/${hash}`);
+      }
+    };
+
+    let listener: { remove: () => void } | undefined;
+    void deepLink
+      .getLaunchUrl()
+      .then((data) => openRecovery(data.url))
+      .catch(() => undefined);
+    void deepLink
+      .addListener("appUrlOpen", (data) => openRecovery(data.url))
+      .then((handle) => {
+        listener = handle;
+      })
+      .catch(() => undefined);
+    return () => listener?.remove();
+  }, []);
 
   useEffect(() => {
     // Carrega o estado da conta após montar.
@@ -1060,6 +1140,113 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     },
     [],
   );
+
+  const myListings = useMemo(
+    () =>
+      state.listings.filter(
+        (listing) =>
+          (user && !user.isGuest && listing.host.id === user.id) ||
+          // Criado neste aparelho como visitante, ainda sem dono no banco.
+          (!listing.host.id && listing.id.startsWith("meu-espaco-")),
+      ),
+    [state.listings, user],
+  );
+
+  const updateListing = useCallback(
+    async (
+      listingId: string,
+      patch: Partial<
+        Pick<
+          PetListing,
+          | "title"
+          | "description"
+          | "city"
+          | "state"
+          | "neighborhood"
+          | "price"
+          | "capacity"
+          | "yard"
+          | "images"
+        >
+      >,
+    ) => {
+      const session =
+        runtime.mode === "supabase"
+          ? ((await freshSession()) ?? runtime.session)
+          : null;
+      if (session) {
+        runtime.session = session;
+        await account.updateListing(session, listingId, patch);
+      } else if (runtime.mode === "server") {
+        throw new Error(
+          "Editar espaço está disponível no app com a sua conta.",
+        );
+      }
+      // Visitante: fica neste aparelho e migra ao entrar.
+      setState((previous) => ({
+        ...previous,
+        listings: previous.listings.map((item) =>
+          item.id === listingId ? { ...item, ...patch } : item,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const setListingPaused = useCallback(
+    async (listingId: string, paused: boolean) => {
+      const session =
+        runtime.mode === "supabase"
+          ? ((await freshSession()) ?? runtime.session)
+          : null;
+      if (session) {
+        runtime.session = session;
+        await account.setListingPaused(session, listingId, paused);
+      } else if (runtime.mode === "server") {
+        throw new Error(
+          "Pausar espaço está disponível no app com a sua conta.",
+        );
+      }
+      setState((previous) => ({
+        ...previous,
+        listings: previous.listings.map((item) =>
+          item.id === listingId ? { ...item, paused } : item,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const deleteListing = useCallback(async (listingId: string) => {
+    const session =
+      runtime.mode === "supabase"
+        ? ((await freshSession()) ?? runtime.session)
+        : null;
+    if (session) {
+      runtime.session = session;
+      // RPC recusa com reserva futura: nada é apagado em silêncio.
+      await account.deleteListing(session, listingId);
+    } else if (runtime.mode === "server") {
+      throw new Error(
+        "Excluir espaço está disponível no app com a sua conta.",
+      );
+    }
+    setState((previous) => ({
+      ...previous,
+      listings: previous.listings.filter((item) => item.id !== listingId),
+      favorites: previous.favorites.filter((id) => id !== listingId),
+    }));
+  }, []);
+
+  const hostReservations = useCallback(async () => {
+    const session =
+      runtime.mode === "supabase"
+        ? ((await freshSession()) ?? runtime.session)
+        : null;
+    if (!session) return [];
+    runtime.session = session;
+    return account.hostReservations(session);
+  }, []);
 
   const findListing = useCallback(
     (listingId: string) => allListings.find((item) => item.id === listingId),
@@ -1509,6 +1696,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       saveTripReport,
       addTripCheckin,
       addListing,
+      myListings,
+      updateListing,
+      setListingPaused,
+      deleteListing,
+      hostReservations,
       uploadPhoto: uploadPhotoForAccount,
       setProfilePhoto,
       setListingPhotos,
@@ -1548,6 +1740,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       saveTripReport,
       addTripCheckin,
       addListing,
+      myListings,
+      updateListing,
+      setListingPaused,
+      deleteListing,
+      hostReservations,
       uploadPhotoForAccount,
       setProfilePhoto,
       setListingPhotos,

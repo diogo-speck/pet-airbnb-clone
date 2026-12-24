@@ -96,34 +96,34 @@ interface DemoContextValue {
   logout: () => Promise<void>;
   isFavorite: (listingId: string) => boolean;
   toggleFavorite: (listingId: string) => Promise<boolean>;
-  addTrip: (trip: Omit<StoredTrip, "id" | "createdAt">) => StoredTrip;
-  cancelTrip: (tripId: string) => void;
+  addTrip: (trip: Omit<StoredTrip, "id" | "createdAt">) => Promise<StoredTrip>;
+  cancelTrip: (tripId: string) => Promise<void>;
   failoverTrip: (tripId: string) => Promise<void>;
   saveTripReport: (tripId: string, reportNotes: string) => Promise<void>;
   addTripCheckin: (
     tripId: string,
     input: { water: boolean; food: boolean; mood: TripMood; note?: string },
   ) => Promise<void>;
-  addListing: (listing: PetListing) => void;
+  addListing: (listing: PetListing) => Promise<void>;
   uploadPhoto: (kind: PhotoKind, file: File) => Promise<string>;
   setProfilePhoto: (file: File | null) => Promise<void>;
   setListingPhotos: (listingId: string, images: string[]) => Promise<void>;
   findListing: (listingId: string) => PetListing | undefined;
-  addPet: (pet: Omit<StoredPet, "id">) => StoredPet;
-  updatePet: (petId: string, pet: Partial<Omit<StoredPet, "id">>) => void;
-  removePet: (petId: string) => void;
-  ensureConversation: (listingId: string) => string;
-  sendMessage: (conversationId: string, text: string) => void;
+  addPet: (pet: Omit<StoredPet, "id">) => Promise<StoredPet>;
+  updatePet: (petId: string, pet: Partial<Omit<StoredPet, "id">>) => Promise<void>;
+  removePet: (petId: string) => Promise<void>;
+  ensureConversation: (listingId: string) => Promise<string>;
+  sendMessage: (conversationId: string, text: string) => Promise<void>;
   markConversationRead: (conversationId: string) => void;
-  toggleBlockConversation: (conversationId: string) => void;
+  toggleBlockConversation: (conversationId: string) => Promise<void>;
   scheduleMeetGreet: (
     input: Omit<StoredMeetGreet, "id" | "createdAt" | "status">,
-  ) => StoredMeetGreet;
-  cancelMeetGreet: (meetGreetId: string) => void;
+  ) => Promise<StoredMeetGreet>;
+  cancelMeetGreet: (meetGreetId: string) => Promise<void>;
   addReview: (
     listingId: string,
     review: Omit<StoredReview, "id" | "createdAt" | "listingId">,
-  ) => void;
+  ) => Promise<void>;
 }
 
 const EMPTY_STATE: DemoState = {
@@ -209,10 +209,13 @@ function saveLocal(snapshot: LocalSnapshot | null) {
 }
 
 async function supabaseApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const session = runtime.session;
+  // Renova o token antes de escrever: app aberto além da validade não
+  // pode falhar com "JWT expired" no meio de uma reserva.
+  const session = (await freshSession()) ?? runtime.session;
   if (!session) {
     throw new Error("Entre na sua conta para salvar no banco.");
   }
+  runtime.session = session;
   const method = init?.method ?? "GET";
   const body = init?.body ? JSON.parse(String(init.body)) : {};
   const seg = path.split("/").filter(Boolean); // ["api", resource, id?]
@@ -302,8 +305,7 @@ async function supabaseApi<T>(path: string, init?: RequestInit): Promise<T> {
     } else if (body.action === "read") {
       await account.markConversationRead(session, id);
     } else if (body.action === "block") {
-      const current = runtime.state.conversations.find((c) => c.id === id);
-      await account.setConversationBlocked(session, id, !current?.blocked);
+      await account.setConversationBlocked(session, id, body.blocked === true);
     }
     const fresh = await fetchAccountState(session);
     return {
@@ -334,10 +336,12 @@ async function supabaseApi<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  if (runtime.mode === "supabase") {
+  if (runtime.mode === "supabase" && runtime.session) {
     return supabaseApi<T>(path, init);
   }
-  if (runtime.mode === "local" && path !== "/api/state") {
+  if (runtime.mode !== "server" && path !== "/api/state") {
+    // Visitante (com ou sem Supabase configurado): grava local neste
+    // aparelho e migra para a conta ao entrar, como o cadastro promete.
     // Visitante sem conta: devolve o eco do estado otimista; o provider
     // persiste no navegador e migra para a conta ao entrar.
     const body = init?.body ? JSON.parse(String(init.body)) : {};
@@ -351,7 +355,30 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
         favorites: body.on ? [body.listingId, ...current] : current,
       } as T;
     }
-    if (resource === "trips") return { trip: body } as T;
+    if (resource === "trips") {
+      const seg = path.split("/").filter(Boolean);
+      const current = runtime.state.trips.find((t) => t.id === seg[2]);
+      if (current && body.action === "failover" && current.backupListingId) {
+        return {
+          trip: { ...current, listingId: current.backupListingId, failoverAt: new Date().toISOString() },
+        } as T;
+      }
+      if (current && body.action === "report") {
+        return { trip: { ...current, reportNotes: body.reportNotes } } as T;
+      }
+      if (current && body.action === "checkin") {
+        return {
+          trip: {
+            ...current,
+            checkins: [
+              ...(current.checkins ?? []),
+              { id: newId("checkin"), date: new Date().toISOString(), water: Boolean(body.water), food: Boolean(body.food), mood: body.mood, note: body.note },
+            ],
+          },
+        } as T;
+      }
+      return { trip: body } as T;
+    }
     if (resource === "spaces") return { listing: body } as T;
     if (resource === "pets") return { pet: body } as T;
     if (resource === "meet-greets") return { meetGreet: body } as T;
@@ -362,10 +389,26 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
       } as T;
     if (resource === "conversations") {
       const id = path.split("/").filter(Boolean)[2] ?? body.id;
-      return {
-        conversationId: id,
-        conversation: runtime.state.conversations.find((c) => c.id === id),
-      } as T;
+      const current = runtime.state.conversations.find((c) => c.id === id);
+      if (current && body.action === "send") {
+        return {
+          conversationId: id,
+          conversation: {
+            ...current,
+            messages: [
+              ...current.messages,
+              { id: newId("msg"), from: "tutor", text: body.text, at: new Date().toISOString() },
+            ],
+          },
+        } as T;
+      }
+      if (current && body.action === "block") {
+        return {
+          conversationId: id,
+          conversation: { ...current, blocked: body.blocked === true },
+        } as T;
+      }
+      return { conversationId: id, conversation: current } as T;
     }
     return {} as T;
   }
@@ -812,7 +855,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addTrip = useCallback(
-    (input: Omit<StoredTrip, "id" | "createdAt">) => {
+    async (input: Omit<StoredTrip, "id" | "createdAt">) => {
       const trip: StoredTrip = {
         ...input,
         id: newId("trip"),
@@ -824,43 +867,51 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         trips: [trip, ...previous.trips],
       }));
 
-      void api<{ trip: StoredTrip }>("/api/trips", {
-        method: "POST",
-        body: JSON.stringify(trip),
-      })
-        .then((data) =>
-          setState((previous) => ({
-            ...previous,
-            trips: previous.trips.map((item) =>
-              item.id === trip.id ? data.trip : item,
-            ),
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          void refresh();
+      try {
+        const data = await api<{ trip: StoredTrip }>("/api/trips", {
+          method: "POST",
+          body: JSON.stringify(trip),
         });
-
-      return trip;
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.map((item) =>
+            item.id === trip.id ? data.trip : item,
+          ),
+        }));
+        return data.trip;
+      } catch (error) {
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.filter((item) => item.id !== trip.id),
+        }));
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [],
   );
 
   const cancelTrip = useCallback(
-    (tripId: string) => {
+    async (tripId: string) => {
+      const removed = state.trips.find((trip) => trip.id === tripId);
       setState((previous) => ({
         ...previous,
         trips: previous.trips.filter((trip) => trip.id !== tripId),
       }));
-
-      void api(`/api/trips/${tripId}`, { method: "DELETE" }).catch(
-        (error: Error) => {
-          toast.error(error.message);
-          void refresh();
-        },
-      );
+      try {
+        await api(`/api/trips/${tripId}`, { method: "DELETE" });
+      } catch (error) {
+        if (removed) {
+          setState((previous) => ({
+            ...previous,
+            trips: [removed, ...previous.trips],
+          }));
+        }
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [state.trips],
   );
 
   const failoverTrip = useCallback(
@@ -880,6 +931,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         toast.error((error as Error).message);
         await refresh();
+        throw error;
       }
     },
     [refresh],
@@ -901,6 +953,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         toast.error((error as Error).message);
         await refresh();
+        throw error;
       }
     },
     [refresh],
@@ -925,36 +978,40 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         toast.error((error as Error).message);
         await refresh();
+        throw error;
       }
     },
     [refresh],
   );
 
   const addListing = useCallback(
-    (listing: PetListing) => {
+    async (listing: PetListing) => {
       setState((previous) => ({
         ...previous,
         listings: [listing, ...previous.listings],
       }));
 
-      void api<{ listing: PetListing }>("/api/spaces", {
-        method: "POST",
-        body: JSON.stringify(listing),
-      })
-        .then((data) =>
-          setState((previous) => ({
-            ...previous,
-            listings: previous.listings.map((item) =>
-              item.id === listing.id ? data.listing : item,
-            ),
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          void refresh();
+      try {
+        const data = await api<{ listing: PetListing }>("/api/spaces", {
+          method: "POST",
+          body: JSON.stringify(listing),
         });
+        setState((previous) => ({
+          ...previous,
+          listings: previous.listings.map((item) =>
+            item.id === listing.id ? data.listing : item,
+          ),
+        }));
+      } catch (error) {
+        setState((previous) => ({
+          ...previous,
+          listings: previous.listings.filter((item) => item.id !== listing.id),
+        }));
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [],
   );
 
   const uploadPhotoForAccount = useCallback(
@@ -1010,7 +1067,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addPet = useCallback(
-    (input: Omit<StoredPet, "id">) => {
+    async (input: Omit<StoredPet, "id">) => {
       const pet: StoredPet = { ...input, id: newId("pet") };
 
       setState((previous) => ({
@@ -1018,67 +1075,83 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         pets: [...previous.pets, pet],
       }));
 
-      void api<{ pet: StoredPet }>("/api/pets", {
-        method: "POST",
-        body: JSON.stringify(pet),
-      })
-        .then((data) =>
-          setState((previous) => ({
-            ...previous,
-            pets: previous.pets.map((item) =>
-              item.id === pet.id ? data.pet : item,
-            ),
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          void refresh();
+      try {
+        const data = await api<{ pet: StoredPet }>("/api/pets", {
+          method: "POST",
+          body: JSON.stringify(pet),
         });
-
-      return pet;
+        setState((previous) => ({
+          ...previous,
+          pets: previous.pets.map((item) =>
+            item.id === pet.id ? data.pet : item,
+          ),
+        }));
+        return data.pet;
+      } catch (error) {
+        setState((previous) => ({
+          ...previous,
+          pets: previous.pets.filter((item) => item.id !== pet.id),
+        }));
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [],
   );
 
   const updatePet = useCallback(
-    (petId: string, input: Partial<Omit<StoredPet, "id">>) => {
+    async (petId: string, input: Partial<Omit<StoredPet, "id">>) => {
+      const before = state.pets.find((pet) => pet.id === petId);
       setState((previous) => ({
         ...previous,
         pets: previous.pets.map((pet) =>
           pet.id === petId ? { ...pet, ...input } : pet,
         ),
       }));
-
-      void api(`/api/pets/${petId}`, {
-        method: "PATCH",
-        body: JSON.stringify(input),
-      }).catch((error: Error) => {
-        toast.error(error.message);
-        void refresh();
-      });
+      try {
+        await api(`/api/pets/${petId}`, {
+          method: "PATCH",
+          body: JSON.stringify(input),
+        });
+      } catch (error) {
+        if (before) {
+          setState((previous) => ({
+            ...previous,
+            pets: previous.pets.map((pet) => (pet.id === petId ? before : pet)),
+          }));
+        }
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [state.pets],
   );
 
   const removePet = useCallback(
-    (petId: string) => {
+    async (petId: string) => {
+      const removed = state.pets.find((pet) => pet.id === petId);
       setState((previous) => ({
         ...previous,
         pets: previous.pets.filter((pet) => pet.id !== petId),
       }));
-
-      void api(`/api/pets/${petId}`, { method: "DELETE" }).catch(
-        (error: Error) => {
-          toast.error(error.message);
-          void refresh();
-        },
-      );
+      try {
+        await api(`/api/pets/${petId}`, { method: "DELETE" });
+      } catch (error) {
+        if (removed) {
+          setState((previous) => ({
+            ...previous,
+            pets: [...previous.pets, removed],
+          }));
+        }
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [state.pets],
   );
 
   const ensureConversation = useCallback(
-    (listingId: string) => {
+    async (listingId: string) => {
       const listing = state.listings.find((item) => item.id === listingId);
       const isOwnListing = Boolean(
         user && listing && listing.host.name === user.name,
@@ -1107,40 +1180,42 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         conversations: [conversation, ...previous.conversations],
       }));
 
-      void api<{ conversationId: string; conversation?: StoredConversation }>(
-        "/api/conversations",
-        {
+      try {
+        const data = await api<{
+          conversationId: string;
+          conversation?: StoredConversation;
+        }>("/api/conversations", {
           method: "POST",
           body: JSON.stringify({ id: conversationId, listingId }),
-        },
-      )
-        .then((data) =>
-          setState((previous) => ({
-            ...previous,
-            conversations: previous.conversations.map((item) =>
-              item.id === conversationId
-                ? (data.conversation ?? { ...item, id: data.conversationId })
-                : item,
-            ),
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          setState((previous) => ({
-            ...previous,
-            conversations: previous.conversations.filter(
-              (item) => item.id !== conversationId,
-            ),
-          }));
         });
-
-      return conversationId;
+        // Navega só com o id real do banco: o temporário viraria
+        // "Conversa não encontrada" quando o estado trocasse o id.
+        const realId = data.conversationId || conversationId;
+        setState((previous) => ({
+          ...previous,
+          conversations: previous.conversations.map((item) =>
+            item.id === conversationId
+              ? (data.conversation ?? { ...item, id: realId })
+              : item,
+          ),
+        }));
+        return realId;
+      } catch (error) {
+        toast.error((error as Error).message);
+        setState((previous) => ({
+          ...previous,
+          conversations: previous.conversations.filter(
+            (item) => item.id !== conversationId,
+          ),
+        }));
+        throw error;
+      }
     },
     [state.conversations, state.listings, user],
   );
 
   const sendMessage = useCallback(
-    (conversationId: string, text: string) => {
+    async (conversationId: string, text: string) => {
       const clean = text.trim();
 
       if (!clean) {
@@ -1166,14 +1241,15 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         ),
       }));
 
-      void api<{ conversation: StoredConversation }>(
-        `/api/conversations/${conversationId}`,
-        {
-          method: "POST",
-          body: JSON.stringify({ action: "send", text: clean }),
-        },
-      )
-        .then((data) =>
+      try {
+        const data = await api<{ conversation: StoredConversation }>(
+          `/api/conversations/${conversationId}`,
+          {
+            method: "POST",
+            body: JSON.stringify({ action: "send", text: clean }),
+          },
+        );
+        if (data.conversation) {
           setState((previous) => ({
             ...previous,
             conversations: previous.conversations.map((conversation) =>
@@ -1181,14 +1257,27 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
                 ? data.conversation
                 : conversation,
             ),
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          void refresh();
-        });
+          }));
+        }
+      } catch (error) {
+        setState((previous) => ({
+          ...previous,
+          conversations: previous.conversations.map((conversation) =>
+            conversation.id === conversationId
+              ? {
+                  ...conversation,
+                  messages: conversation.messages.filter(
+                    (item) => item.id !== message.id,
+                  ),
+                }
+              : conversation,
+          ),
+        }));
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [],
   );
 
   const markConversationRead = useCallback(
@@ -1219,24 +1308,28 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleBlockConversation = useCallback(
-    (conversationId: string) => {
+    async (conversationId: string) => {
+      const current = state.conversations.find(
+        (conversation) => conversation.id === conversationId,
+      );
+      const blocked = !current?.blocked;
       setState((previous) => ({
         ...previous,
         conversations: previous.conversations.map((conversation) =>
           conversation.id === conversationId
-            ? { ...conversation, blocked: !conversation.blocked }
+            ? { ...conversation, blocked }
             : conversation,
         ),
       }));
-
-      void api<{ conversation: StoredConversation }>(
-        `/api/conversations/${conversationId}`,
-        {
-          method: "POST",
-          body: JSON.stringify({ action: "block" }),
-        },
-      )
-        .then((data) =>
+      try {
+        const data = await api<{ conversation: StoredConversation }>(
+          `/api/conversations/${conversationId}`,
+          {
+            method: "POST",
+            body: JSON.stringify({ action: "block", blocked }),
+          },
+        );
+        if (data.conversation) {
           setState((previous) => ({
             ...previous,
             conversations: previous.conversations.map((conversation) =>
@@ -1244,18 +1337,26 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
                 ? data.conversation
                 : conversation,
             ),
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          void refresh();
-        });
+          }));
+        }
+      } catch (error) {
+        setState((previous) => ({
+          ...previous,
+          conversations: previous.conversations.map((conversation) =>
+            conversation.id === conversationId
+              ? { ...conversation, blocked: !blocked }
+              : conversation,
+          ),
+        }));
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [state.conversations],
   );
 
   const scheduleMeetGreet = useCallback(
-    (input: Omit<StoredMeetGreet, "id" | "createdAt" | "status">) => {
+    async (input: Omit<StoredMeetGreet, "id" | "createdAt" | "status">) => {
       const meetGreet: StoredMeetGreet = {
         ...input,
         id: newId("mg"),
@@ -1268,49 +1369,59 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         meetGreets: [meetGreet, ...previous.meetGreets],
       }));
 
-      void api<{ meetGreet: StoredMeetGreet }>("/api/meet-greets", {
-        method: "POST",
-        body: JSON.stringify(meetGreet),
-      })
-        .then((data) =>
-          setState((previous) => ({
-            ...previous,
-            meetGreets: previous.meetGreets.map((item) =>
-              item.id === meetGreet.id ? data.meetGreet : item,
-            ),
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          void refresh();
+      try {
+        const data = await api<{ meetGreet: StoredMeetGreet }>("/api/meet-greets", {
+          method: "POST",
+          body: JSON.stringify(meetGreet),
         });
-
-      return meetGreet;
+        setState((previous) => ({
+          ...previous,
+          meetGreets: previous.meetGreets.map((item) =>
+            item.id === meetGreet.id ? data.meetGreet : item,
+          ),
+        }));
+        return data.meetGreet;
+      } catch (error) {
+        setState((previous) => ({
+          ...previous,
+          meetGreets: previous.meetGreets.filter(
+            (item) => item.id !== meetGreet.id,
+          ),
+        }));
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [],
   );
 
   const cancelMeetGreet = useCallback(
-    (meetGreetId: string) => {
+    async (meetGreetId: string) => {
+      const removed = state.meetGreets.find((item) => item.id === meetGreetId);
       setState((previous) => ({
         ...previous,
         meetGreets: previous.meetGreets.filter(
           (item) => item.id !== meetGreetId,
         ),
       }));
-
-      void api(`/api/meet-greets/${meetGreetId}`, {
-        method: "DELETE",
-      }).catch((error: Error) => {
-        toast.error(error.message);
-        void refresh();
-      });
+      try {
+        await api(`/api/meet-greets/${meetGreetId}`, { method: "DELETE" });
+      } catch (error) {
+        if (removed) {
+          setState((previous) => ({
+            ...previous,
+            meetGreets: [removed, ...previous.meetGreets],
+          }));
+        }
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [state.meetGreets],
   );
 
   const addReview = useCallback(
-    (
+    async (
       listingId: string,
       input: Omit<StoredReview, "id" | "createdAt" | "listingId">,
     ) => {
@@ -1326,36 +1437,41 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         userReviews: [review, ...previous.userReviews],
       }));
 
-      void api<{
-        review: StoredReview;
-        listing: { id: string; rating: number; reviewCount: number };
-      }>("/api/reviews", {
-        method: "POST",
-        body: JSON.stringify(review),
-      })
-        .then((data) =>
-          setState((previous) => ({
-            ...previous,
-            userReviews: previous.userReviews.map((item) =>
-              item.id === review.id ? data.review : item,
-            ),
-            listings: previous.listings.map((listing) =>
-              listing.id === data.listing.id
-                ? {
-                    ...listing,
-                    rating: data.listing.rating,
-                    reviewCount: data.listing.reviewCount,
-                  }
-                : listing,
-            ),
-          })),
-        )
-        .catch((error: Error) => {
-          toast.error(error.message);
-          void refresh();
+      try {
+        const data = await api<{
+          review: StoredReview;
+          listing: { id: string; rating: number; reviewCount: number };
+        }>("/api/reviews", {
+          method: "POST",
+          body: JSON.stringify(review),
         });
+        setState((previous) => ({
+          ...previous,
+          userReviews: previous.userReviews.map((item) =>
+            item.id === review.id ? data.review : item,
+          ),
+          listings: previous.listings.map((listing) =>
+            listing.id === data.listing.id
+              ? {
+                  ...listing,
+                  rating: data.listing.rating,
+                  reviewCount: data.listing.reviewCount,
+                }
+              : listing,
+          ),
+        }));
+      } catch (error) {
+        setState((previous) => ({
+          ...previous,
+          userReviews: previous.userReviews.filter(
+            (item) => item.id !== review.id,
+          ),
+        }));
+        toast.error((error as Error).message);
+        throw error;
+      }
     },
-    [refresh],
+    [],
   );
 
   const blocks = useMemo<DateBlock[]>(() => {

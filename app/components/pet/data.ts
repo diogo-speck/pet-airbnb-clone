@@ -1946,8 +1946,9 @@ export function filterListings(
   return listings.filter((listing) => {
     if (
       query &&
-      normalizeText(listing.city) !== query &&
-      normalizeText(listing.neighborhood) !== query
+      !normalizeText(listing.city).includes(query) &&
+      !normalizeText(listing.neighborhood).includes(query) &&
+      !normalizeText(`${listing.city} ${listing.state}`).includes(query)
     ) {
       return false;
     }

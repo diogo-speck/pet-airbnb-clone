@@ -26,13 +26,14 @@ const ReviewDialog: React.FC<{ listing: PetListing; onClose: () => void }> = ({
   listing,
   onClose,
 }) => {
-  const { addReview, pets } = useDemo();
+  const { addReview, pets, user } = useDemo();
   const [rating, setRating] = useState(5);
   const [petName, setPetName] = useState(() =>
     pets[0] ? `${pets[0].name}, ${pets[0].breed ?? pets[0].age}` : "",
   );
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -51,22 +52,29 @@ const ReviewDialog: React.FC<{ listing: PetListing; onClose: () => void }> = ({
     };
   }, [onClose]);
 
-  const publish = () => {
+  const publish = async () => {
+    if (saving) return;
     if (text.trim().length < 15) {
       setError("Conte um pouco mais sobre a experiência (mínimo de 15 letras).");
       return;
     }
 
-    addReview(listing.id, {
-      author: "Você",
+    setSaving(true);
+    try {
+      await addReview(listing.id, {
+        author: user?.name ?? "Você",
       pet: petName.trim() || "Seu pet",
       rating,
-      date: formatReviewDate(new Date()),
-      text: text.trim(),
-    });
-
-    toast.success("Avaliação publicada. Obrigado por contar como foi!");
-    onClose();
+        date: formatReviewDate(new Date()),
+        text: text.trim(),
+      });
+      toast.success("Avaliação publicada. Obrigado por contar como foi!");
+      onClose();
+    } catch {
+      setError("Não foi possível publicar agora. Tente de novo.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -184,10 +192,11 @@ const ReviewDialog: React.FC<{ listing: PetListing; onClose: () => void }> = ({
           </button>
           <button
             type="button"
-            onClick={publish}
-            className="inline-flex h-12 items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+            onClick={() => void publish()}
+            disabled={saving}
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark disabled:opacity-60"
           >
-            Publicar avaliação
+            {saving ? "Publicando..." : "Publicar avaliação"}
           </button>
         </div>
       </div>

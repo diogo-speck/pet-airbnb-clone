@@ -82,29 +82,44 @@ const TripExtras: React.FC<TripExtrasProps> = ({
 
   const handleFailover = async () => {
     setFailoverBusy(true);
-    await onFailover();
-    setFailoverBusy(false);
-    setConfirmFailover(false);
-    toast.success("Plano B acionado. A diferença da diária fica com a Garantia HospedaPet.");
+    try {
+      await onFailover();
+      setConfirmFailover(false);
+      toast.success("Plano B acionado. A diferença da diária fica com a Garantia HospedaPet.");
+    } catch {
+      // Provider já avisou o erro; sem sucesso falso.
+    } finally {
+      setFailoverBusy(false);
+    }
   };
 
   const handleReport = async () => {
     setReportBusy(true);
-    await onSaveReport(reportDraft);
-    setReportBusy(false);
-    toast.success("Relatório salvo no manual vivo do pet.");
+    try {
+      await onSaveReport(reportDraft);
+      toast.success("Relatório salvo no manual vivo do pet.");
+    } catch {
+      // Provider já avisou o erro.
+    } finally {
+      setReportBusy(false);
+    }
   };
 
   const handleCheckin = async (event: React.FormEvent) => {
     event.preventDefault();
     setCheckinBusy(true);
-    await onCheckin({ water, food, mood, note: note.trim() || undefined });
-    setCheckinBusy(false);
-    setNote("");
-    setWater(true);
-    setFood(true);
-    setMood("calmo");
-    toast.success("Registro do dia salvo.");
+    try {
+      await onCheckin({ water, food, mood, note: note.trim() || undefined });
+      setNote("");
+      setWater(true);
+      setFood(true);
+      setMood("calmo");
+      toast.success("Registro do dia salvo.");
+    } catch {
+      // Mantém o formulário para tentar de novo.
+    } finally {
+      setCheckinBusy(false);
+    }
   };
 
   return (

@@ -47,6 +47,7 @@ const MeetGreetDialog: React.FC<{
   const [time, setTime] = useState(TIMES[1]);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -65,21 +66,31 @@ const MeetGreetDialog: React.FC<{
     };
   }, [onClose]);
 
-  const confirm = () => {
-    if (!date) {
-      setError("Escolha o dia do encontro.");
+  const confirm = async () => {
+    if (!date || saving) {
+      if (!date) setError("Escolha o dia do encontro.");
       return;
     }
-
-    scheduleMeetGreet({
-      listingId: listing.id,
-      date,
-      time,
-      note: note.trim(),
-    });
-
-    toast.success("Meet & Greet agendado! É gratuito e sem compromisso.");
-    onClose();
+    const when = new Date(`${date}T${time}:00`);
+    if (when.getTime() <= Date.now()) {
+      setError("Esse horário já passou. Escolha outro dia ou horário.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await scheduleMeetGreet({
+        listingId: listing.id,
+        date,
+        time,
+        note: note.trim(),
+      });
+      toast.success("Meet & Greet agendado! É gratuito e sem compromisso.");
+      onClose();
+    } catch {
+      setError("Não foi possível agendar agora. Tente de novo.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const today = toDateKey(new Date());
@@ -222,11 +233,12 @@ const MeetGreetDialog: React.FC<{
           </button>
           <button
             type="button"
-            onClick={confirm}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+            onClick={() => void confirm()}
+            disabled={saving}
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark disabled:opacity-60"
           >
             <LuCheck size={16} strokeWidth={2.6} aria-hidden="true" />
-            Agendar grátis
+            {saving ? "Agendando..." : "Agendar grátis"}
           </button>
         </div>
       </div>

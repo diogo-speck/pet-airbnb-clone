@@ -147,7 +147,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
   pets,
 }) => {
   const router = useRouter();
-  const { allListings, blocks } = useDemo();
+  const { allListings, blocks, ready } = useDemo();
   const openHost = useHostModal((state) => state.onOpen);
   const [sort, setSort] = useState<ListingSort>("recommended");
   const [userCoords, setUserCoords] = useState<Coordinates | null>(null);
@@ -289,9 +289,11 @@ const HomeClient: React.FC<HomeFilterProps> = ({
   };
 
   const heading = `${CATEGORY_HEADING[cat]}${q ? ` em ${q}` : ""}`;
-  const countLabel = `${results.length} ${
-    results.length === 1 ? "lugar encontrado" : "lugares encontrados"
-  }`;
+  const countLabel = !ready
+    ? "Farejando lugares..."
+    : `${results.length} ${
+        results.length === 1 ? "lugar encontrado" : "lugares encontrados"
+      }`;
   const subtitleParts = [
     countLabel,
     hasDates ? formatRangeShort(startDate, endDate) : null,
@@ -824,7 +826,17 @@ const HomeClient: React.FC<HomeFilterProps> = ({
             </div>
           )}
 
-          {results.length > 0 ? (
+          {!ready ? (
+            <div className="mt-8 grid grid-cols-1 gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Carregando lugares">
+              {[0, 1, 2, 3].map((item) => (
+                <div key={item} className="animate-pulse">
+                  <div className="aspect-[4/3] rounded-[24px] bg-sand/70" />
+                  <div className="mt-3 h-4 w-3/4 rounded-full bg-sand/70" />
+                  <div className="mt-2 h-4 w-1/2 rounded-full bg-sand/70" />
+                </div>
+              ))}
+            </div>
+          ) : results.length > 0 ? (
             <div className="mt-8 grid grid-cols-1 gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {results.map((listing) => (
                 <ListingCard

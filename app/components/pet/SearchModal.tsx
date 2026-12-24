@@ -266,9 +266,10 @@ const SearchDialog = () => {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() =>
-                        router.push(`/?cat=${item.id}#resultados`)
-                      }
+                      onClick={() => {
+                        close();
+                        router.push(`/?cat=${item.id}#resultados`);
+                      }}
                       className={`rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition ${
                         active
                           ? "border-ink bg-ink text-cream"

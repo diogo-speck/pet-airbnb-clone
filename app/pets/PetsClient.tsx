@@ -57,6 +57,7 @@ const PetsClient = () => {
   useScrollToTop();
   const { pets, trips, addPet, updatePet, removePet, ready, uploadPhoto, user } = useDemo();
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<PetForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -91,7 +92,7 @@ const PetsClient = () => {
     setError("");
   };
 
-  const save = (event: React.FormEvent) => {
+  const save = async (event: React.FormEvent) => {
     event.preventDefault();
     const name = form.name.trim();
 
@@ -110,21 +111,32 @@ const PetsClient = () => {
       notes: form.notes.trim() || undefined,
     };
 
-    if (editingId) {
-      updatePet(editingId, payload);
-      toast.success(`${name} foi atualizado.`);
-    } else {
-      addPet(payload);
-      toast.success(`${name} entrou na sua matilha.`);
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (editingId) {
+        await updatePet(editingId, payload);
+        toast.success(`${name} foi atualizado.`);
+      } else {
+        await addPet(payload);
+        toast.success(`${name} entrou na sua matilha.`);
+      }
+      closeForm();
+    } catch {
+      setError("Não foi possível salvar agora. Tente de novo — o formulário continua aqui.");
+    } finally {
+      setSaving(false);
     }
-
-    closeForm();
   };
 
-  const onDelete = (pet: StoredPet) => {
-    removePet(pet.id);
-    setConfirmDelete(null);
-    toast.success(`${pet.name} saiu da sua matilha.`);
+  const onDelete = async (pet: StoredPet) => {
+    try {
+      await removePet(pet.id);
+      setConfirmDelete(null);
+      toast.success(`${pet.name} saiu da sua matilha.`);
+    } catch {
+      // Provider já avisou; mantém a confirmação para tentar de novo.
+    }
   };
 
   return (
@@ -155,7 +167,7 @@ const PetsClient = () => {
 
       {formOpen && (
         <form
-          onSubmit={save}
+          onSubmit={(event) => void save(event)}
           className="mt-8 rounded-[28px] border border-line bg-white p-5 shadow-[0_12px_34px_rgba(34,48,42,0.07)] sm:p-7"
         >
           <div className="flex items-center justify-between gap-4">
@@ -336,10 +348,11 @@ const PetsClient = () => {
             </button>
             <button
               type="submit"
-              className="inline-flex h-12 items-center gap-2 rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+              disabled={saving}
+              className="inline-flex h-12 items-center gap-2 rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark disabled:opacity-60"
             >
               <LuCheck size={16} strokeWidth={2.6} aria-hidden="true" />
-              {editingId ? "Salvar alterações" : "Salvar pet"}
+              {saving ? "Salvando..." : editingId ? "Salvar alterações" : "Salvar pet"}
             </button>
           </div>
         </form>
@@ -457,7 +470,7 @@ const PetsClient = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDelete(pet)}
+                      onClick={() => void onDelete(pet)}
                       className="inline-flex h-9 items-center rounded-full bg-coral px-4 text-xs font-extrabold text-white transition hover:bg-coral-dark"
                     >
                       Remover

@@ -4,6 +4,7 @@ import {
   listingToRow,
   rowToTrip,
   translateAuthError,
+  translateDbError,
 } from "@/lib/supabase-account";
 import type { PetListing } from "@/app/components/pet/data";
 
@@ -12,6 +13,21 @@ describe("translateAuthError", () => {
     expect(translateAuthError("User already registered")).toContain("já tem conta");
     expect(translateAuthError("Invalid login credentials")).toContain("incorretos");
     expect(translateAuthError("Email not confirmed")).toContain("Confirme o e-mail");
+  });
+
+  it("nunca devolve erro técnico em inglês", () => {
+    expect(translateAuthError("Unable to validate email address: invalid format")).toContain("Confira o e-mail");
+    expect(translateAuthError("some weird internal failure")).not.toContain("weird");
+  });
+});
+
+describe("translateDbError", () => {
+  it("traduz erros do banco para pt-BR", () => {
+    expect(translateDbError("JWT expired", 401)).toContain("sessão expirou");
+    expect(translateDbError("new row violates row-level security policy", 403)).toContain("permissão");
+    expect(translateDbError("duplicate key value violates unique constraint")).toContain("já estava salvo");
+    expect(translateDbError("Failed to fetch")).toContain("Sem conexão");
+    expect(translateDbError("boom internal")).not.toContain("boom");
   });
 });
 

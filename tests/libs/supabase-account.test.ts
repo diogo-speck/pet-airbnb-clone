@@ -48,6 +48,8 @@ describe("listingToRow", () => {
       city: "Itajaí",
       state: "SC",
       neighborhood: "Centro",
+      latitude: -26.925,
+      longitude: -48.678,
       service: "hospedagem",
       services: ["hospedagem"],
       price: 90,
@@ -68,5 +70,7 @@ describe("listingToRow", () => {
     expect(row.userId).toBe("user-1");
     expect(row.services).toBe('["hospedagem"]');
     expect(row.specialties).toBe("[]");
+    expect(row.latitude).toBe(-26.925);
+    expect(row.longitude).toBe(-48.678);
   });
 });

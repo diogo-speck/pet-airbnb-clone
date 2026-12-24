@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -14,6 +15,23 @@ import {
 import toast from "react-hot-toast";
 
 import { useHostModal } from "@/app/hooks/usePetUI";
+import {
+  approximateCoordinates,
+  cityCoordinates,
+  type Coordinates,
+} from "@/lib/geo";
+
+const LocationPicker = dynamic(
+  () => import("./LocationMap").then((mod) => mod.LocationPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="grid h-[260px] place-items-center rounded-2xl border-2 border-line bg-sage/50 text-sm font-bold text-muted">
+        Carregando o mapa…
+      </div>
+    ),
+  },
+);
 import { useDemo } from "./DemoProvider";
 import {
   DESTINATIONS,
@@ -119,6 +137,7 @@ const HostDialog = () => {
   const [service, setService] = useState<ServiceId>("hospedagem");
   const [city, setCity] = useState(DESTINATIONS[0].city);
   const [neighborhood, setNeighborhood] = useState("");
+  const [pin, setPin] = useState<Coordinates | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
@@ -255,6 +274,7 @@ const HostDialog = () => {
       city: destination.city,
       state: destination.uf,
       neighborhood: neighborhood.trim() || "Centro",
+      ...(pin ? approximateCoordinates(pin) : {}),
       service,
       services: allServices(),
       price: Math.min(5000, numericPrice),
@@ -409,7 +429,10 @@ const HostDialog = () => {
               <select
                 id="host-city"
                 value={city}
-                onChange={(event) => setCity(event.target.value)}
+                onChange={(event) => {
+                  setCity(event.target.value);
+                  setPin(null);
+                }}
                 className={`${inputClass} appearance-none`}
               >
                 {DESTINATIONS.map((item) => (
@@ -430,6 +453,31 @@ const HostDialog = () => {
                 placeholder="Ex.: Perdizes"
                 className={inputClass}
               />
+            </div>
+          </section>
+
+          <section>
+            <p className={labelClass}>Onde fica? Toque no mapa</p>
+            <LocationPicker
+              center={cityCoordinates(city)}
+              value={pin}
+              onChange={setPin}
+            />
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs leading-relaxed text-muted">
+                {pin
+                  ? "Pino marcado. Mostramos só a região aproximada — nunca o endereço exato."
+                  : "Toque no mapa ou arraste o pino. Se preferir, publique só com cidade e bairro."}
+              </p>
+              {pin && (
+                <button
+                  type="button"
+                  onClick={() => setPin(null)}
+                  className="text-xs font-extrabold text-coral-dark underline-offset-4 hover:underline"
+                >
+                  Limpar pino
+                </button>
+              )}
             </div>
           </section>
 

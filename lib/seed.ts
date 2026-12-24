@@ -125,7 +125,11 @@ async function seed() {
       // Keep niche attributes in sync with the seed data.
       await prisma.listing.update({
         where: { id: listing.id },
-        data: nicheFields(listing),
+        data: {
+          ...nicheFields(listing),
+          latitude: listing.latitude ?? null,
+          longitude: listing.longitude ?? null,
+        },
       });
       continue;
     }
@@ -139,6 +143,8 @@ async function seed() {
         city: listing.city,
         state: listing.state,
         neighborhood: listing.neighborhood,
+        latitude: listing.latitude ?? null,
+        longitude: listing.longitude ?? null,
         service: listing.service,
         services: JSON.stringify(listing.services),
         price: listing.price,

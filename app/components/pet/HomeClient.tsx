@@ -13,6 +13,7 @@ import {
   LuHandCoins,
   LuHeartHandshake,
   LuLifeBuoy,
+  LuLocateFixed,
   LuPawPrint,
   LuSearch,
   LuShieldCheck,
@@ -32,9 +33,15 @@ import {
   TESTIMONIALS,
   filterListings,
   sortListings,
+  type ListingSort,
   type CategoryKey,
   type ServiceId,
 } from "./data";
+import {
+  distanceKm,
+  isValidCoordinates,
+  type Coordinates,
+} from "@/lib/geo";
 import { formatRangeShort, parseDateValue } from "./format";
 import ListingCard from "./ListingCard";
 
@@ -142,9 +149,10 @@ const HomeClient: React.FC<HomeFilterProps> = ({
   const router = useRouter();
   const { allListings, blocks } = useDemo();
   const openHost = useHostModal((state) => state.onOpen);
-  const [sort, setSort] = useState<"recommended" | "price" | "rating">(
-    "recommended",
-  );
+  const [sort, setSort] = useState<ListingSort>("recommended");
+  const [userCoords, setUserCoords] = useState<Coordinates | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [heroService, setHeroService] = useState<ServiceId | "todos">(
     SERVICE_IDS.includes(cat as ServiceId) ? (cat as ServiceId) : "todos",
   );
@@ -176,6 +184,48 @@ const HomeClient: React.FC<HomeFilterProps> = ({
   const endDate = parseDateValue(end);
   const hasDates = Boolean(startDate && endDate && endDate >= startDate);
 
+  const distances = useMemo(() => {
+    if (!userCoords) return undefined;
+    const map = new Map<string, number>();
+    for (const listing of allListings) {
+      if (isValidCoordinates(listing)) {
+        map.set(listing.id, distanceKm(userCoords, listing));
+      }
+    }
+    return map;
+  }, [allListings, userCoords]);
+
+  const locateMe = () => {
+    if (!("geolocation" in navigator)) {
+      setLocationError(
+        "Este aparelho não compartilhou a localização. A busca segue como estava.",
+      );
+      return;
+    }
+    setLocating(true);
+    setLocationError("");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserCoords({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        setSort("distance");
+        setLocating(false);
+        document
+          .getElementById("resultados")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      },
+      () => {
+        setLocating(false);
+        setLocationError(
+          "Sem permissão de localização por aqui — tudo bem, a busca segue como estava.",
+        );
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  };
+
   const results = useMemo(() => {
     const filtered = filterListings(
       allListings,
@@ -189,8 +239,8 @@ const HomeClient: React.FC<HomeFilterProps> = ({
       blocks,
     );
 
-    return sortListings(filtered, sort);
-  }, [allListings, blocks, cat, hasDates, pets, q, sort, startDate, endDate]);
+    return sortListings(filtered, sort, distances);
+  }, [allListings, blocks, cat, distances, hasDates, pets, q, sort, startDate, endDate]);
 
   const pushFilters = (next: HomeFilterProps) => {
     const params = new URLSearchParams();
@@ -691,25 +741,50 @@ const HomeClient: React.FC<HomeFilterProps> = ({
                   Limpar filtros
                 </button>
               )}
+              <button
+                type="button"
+                onClick={locateMe}
+                disabled={locating}
+                aria-pressed={Boolean(userCoords)}
+                className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-xs font-extrabold shadow-sm transition disabled:opacity-60 ${
+                  userCoords
+                    ? "border-moss bg-sage text-moss-dark"
+                    : "border-line bg-white text-ink hover:border-ink/30"
+                }`}
+              >
+                <LuLocateFixed size={15} aria-hidden="true" />
+                {locating
+                  ? "Localizando…"
+                  : userCoords
+                    ? "Perto de mim ✓"
+                    : "Perto de mim"}
+              </button>
               <label className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-xs font-bold text-muted shadow-sm">
                 Ordenar
                 <select
                   aria-label="Ordenar resultados"
                   value={sort}
                   onChange={(event) =>
-                    setSort(
-                      event.target.value as "recommended" | "price" | "rating",
-                    )
+                    setSort(event.target.value as ListingSort)
                   }
                   className="cursor-pointer bg-transparent text-xs font-extrabold text-ink outline-none"
                 >
                   <option value="recommended">Recomendados</option>
                   <option value="rating">Melhor avaliados</option>
                   <option value="price">Menor preço</option>
+                  {userCoords && (
+                    <option value="distance">Mais perto de mim</option>
+                  )}
                 </select>
               </label>
             </div>
           </div>
+
+          {locationError && (
+            <p className="mt-4 rounded-2xl bg-sun/25 px-4 py-3 text-xs font-bold text-ink">
+              {locationError}
+            </p>
+          )}
 
           {hasExtraFilters && (
             <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -752,7 +827,11 @@ const HomeClient: React.FC<HomeFilterProps> = ({
           {results.length > 0 ? (
             <div className="mt-8 grid grid-cols-1 gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {results.map((listing) => (
-                <ListingCard key={listing.id} data={listing} />
+                <ListingCard
+                  key={listing.id}
+                  data={listing}
+                  distanceKm={distances?.get(listing.id)}
+                />
               ))}
             </div>
           ) : (

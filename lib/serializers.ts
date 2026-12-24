@@ -68,6 +68,8 @@ export function toListing(row: ListingRow): PetListing {
     city: row.city,
     state: row.state,
     neighborhood: row.neighborhood,
+    latitude: row.latitude ?? undefined,
+    longitude: row.longitude ?? undefined,
     service: row.service as ServiceId,
     services: parseJson<ServiceId[]>(row.services, []),
     price: row.price,

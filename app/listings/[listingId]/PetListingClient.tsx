@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,7 +20,6 @@ import {
   LuHeartHandshake,
   LuHeartPulse,
   LuHouse,
-  LuMapPin,
   LuMessageCircle,
   LuMessageSquare,
   LuPawPrint,
@@ -52,6 +52,15 @@ import {
   type Review,
 } from "@/app/components/pet/data";
 import { initials } from "@/app/components/pet/format";
+import { cityCoordinates, isValidCoordinates } from "@/lib/geo";
+
+const ApproximateMap = dynamic(
+  () =>
+    import("@/app/components/pet/LocationMap").then(
+      (mod) => mod.ApproximateMap,
+    ),
+  { ssr: false },
+);
 
 const AVATAR_TONES = [
   "bg-coral-soft text-coral-dark",
@@ -899,23 +908,21 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
               {listing.neighborhood}, {listing.city} — {listing.state}
             </p>
 
-            <div className="map-art relative mt-4 overflow-hidden rounded-3xl border border-line bg-sage">
-              <div className="relative flex min-h-[230px] flex-col items-center justify-center px-6 py-8 text-center">
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-coral text-white shadow-lg ring-8 ring-coral/15">
-                  <LuMapPin size={22} aria-hidden="true" />
-                </span>
-                <p className="mt-5 font-display text-[26px] font-semibold tracking-[-0.02em] text-ink">
-                  {listing.neighborhood}
-                </p>
-                <p className="text-sm font-semibold text-muted">
-                  {listing.city} · {listing.state}
-                </p>
-                <p className="mt-3 max-w-sm text-xs leading-relaxed text-muted">
-                  O endereço exato é combinado com o anfitrião depois que a
-                  reserva é confirmada.
-                </p>
-              </div>
+            <div className="mt-4">
+              <ApproximateMap
+                center={
+                  isValidCoordinates(listing)
+                    ? listing
+                    : cityCoordinates(listing.city)
+                }
+                label={`${listing.neighborhood}, ${listing.city}`}
+              />
             </div>
+            <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted">
+              O círculo mostra a região aproximada do espaço. O endereço
+              exato é combinado com o anfitrião depois que a reserva é
+              confirmada.
+            </p>
 
             <p className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-muted">
               <LuCalendarDays size={14} aria-hidden="true" />

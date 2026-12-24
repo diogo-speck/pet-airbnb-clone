@@ -62,6 +62,8 @@ model Listing {
   city             String
   state            String
   neighborhood     String
+  latitude         Float?
+  longitude        Float?
   service          String
   services         String
   price            Int

@@ -20,14 +20,17 @@ import {
   servicePrice,
   type PetListing,
 } from "./data";
+import { formatDistance } from "@/lib/geo";
 import { brl } from "./format";
 import HeartButton from "./HeartButton";
 
 interface ListingCardProps {
   data: PetListing;
+  /** Distância até o tutor, quando ele compartilha a localização. */
+  distanceKm?: number;
 }
 
-const ListingCard: React.FC<ListingCardProps> = ({ data }) => {
+const ListingCard: React.FC<ListingCardProps> = ({ data, distanceKm }) => {
   const images = data.images.length > 0 ? data.images : ["/images/pet/hero.jpg"];
   const [index, setIndex] = useState(0);
   const meta = SERVICE_META[data.service];
@@ -156,6 +159,12 @@ const ListingCard: React.FC<ListingCardProps> = ({ data }) => {
 
         <p className="mt-0.5 truncate text-[13px] text-muted">
           {data.neighborhood}, {data.city} · {data.state}
+          {distanceKm !== undefined && (
+            <span className="font-extrabold text-moss">
+              {" "}
+              · {formatDistance(distanceKm)} de você
+            </span>
+          )}
         </p>
 
         {specialties.length > 0 && (

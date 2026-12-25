@@ -773,42 +773,13 @@ export function listingToRow(userId: string, listing: PetListing): Row {
 /* Esqueci minha senha (Supabase Auth)                                 */
 /* ------------------------------------------------------------------ */
 
-/** Deep link do APK: o e-mail de recuperação abre o app neste scheme. */
-export const RECOVERY_DEEP_LINK = "app.hospedapet.demo://redefinir-senha";
-
-export function isNativeApp(): boolean {
-  try {
-    const capacitor = (
-      window as unknown as {
-        Capacitor?: {
-          isNativePlatform?: () => boolean;
-          Plugins?: Record<string, unknown>;
-        };
-        androidBridge?: unknown;
-      }
-    ).Capacitor;
-    if (capacitor?.isNativePlatform?.()) return true;
-    // Rede de segurança: dentro do APK a origem é https://localhost
-    // (servidor local do Capacitor). Se a detecção acima falhar, o
-    // redirect do e-mail iria para https://localhost/redefinir-senha,
-    // que no navegador do celular é uma página que não carrega.
-    // Localhost aqui = app nativo.
-    if (window.location.hostname === "localhost") return true;
-    return Boolean(
-      (window as unknown as { androidBridge?: unknown }).androidBridge,
-    );
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Para onde o link do e-mail volta: no APK, o deep link que abre o app;
- * na web, a página /redefinir-senha da própria origem. Os dois destinos
- * precisam estar na allowlist do Auth (uri_allow_list do projeto).
+ * Para onde o link do e-mail volta: a página /redefinir-senha da
+ * própria origem. O deep link nativo foi removido: isolado em fatias,
+ * ele quebrava a abertura do app no aparelho (25/12/2026). Por
+ * enquanto o link não abre o app automaticamente.
  */
 export function passwordRecoveryRedirect(): string {
-  if (isNativeApp()) return RECOVERY_DEEP_LINK;
   return `${window.location.origin}/redefinir-senha`;
 }
 

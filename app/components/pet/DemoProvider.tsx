@@ -30,7 +30,6 @@ import {
   ensureProfile,
   fetchAccountState,
   freshSession,
-  parseRecoveryUrl,
   signIn as supabaseSignIn,
   signOut as supabaseSignOut,
   signUp as supabaseSignUp,
@@ -773,64 +772,6 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     });
     setReady(true);
   }, [applyAccount, applyWire, migrateLocal, setMode]);
-
-  useEffect(() => {
-    // Deep link do e-mail de recuperação no APK
-    // (app.hospedapet.demo://redefinir-senha#access_token=...): o plugin
-    // nativo DeepLink entrega a URL e a gente leva para a tela de nova
-    // senha com os tokens no fragmento, que ela limpa da URL ao ler.
-    const capacitor = (
-      window as unknown as {
-        Capacitor?: {
-          isNativePlatform?: () => boolean;
-          Plugins?: {
-            DeepLink?: {
-              getLaunchUrl: () => Promise<{ url?: string }>;
-              addListener: (
-                event: string,
-                handler: (data: { url?: string }) => void,
-              ) => Promise<{ remove: () => void }>;
-            };
-          };
-        };
-      }
-    ).Capacitor;
-    const deepLink = capacitor?.Plugins?.DeepLink;
-    if (!capacitor?.isNativePlatform?.() || !deepLink) return;
-
-    const openRecovery = (url?: string) => {
-      if (!url) return;
-      // Mesmo link nunca abre duas vezes na mesma sessão (getLaunchUrl
-      // + appUrlOpen retido podem entregar a mesma URL).
-      try {
-        if (window.sessionStorage.getItem("hospedapet-recovery-url") === url) return;
-        window.sessionStorage.setItem("hospedapet-recovery-url", url);
-      } catch {
-        // Sem sessionStorage: segue sem a guarda.
-      }
-      const { tokens, error } = parseRecoveryUrl(url);
-      if (!tokens && !error) return;
-      const hash = url.includes("#") ? url.slice(url.indexOf("#")) : "";
-      // Navegação suave (router), nunca location.assign: no APK o
-      // servidor local do Capacitor responde caminho sem extensão com
-      // o index.html da raiz, então navegação completa nunca carregava
-      // a tela de nova senha.
-      router.push(`/redefinir-senha/${hash}`);
-    };
-
-    let listener: { remove: () => void } | undefined;
-    void deepLink
-      .getLaunchUrl()
-      .then((data) => openRecovery(data.url))
-      .catch(() => undefined);
-    void deepLink
-      .addListener("appUrlOpen", (data) => openRecovery(data.url))
-      .then((handle) => {
-        listener = handle;
-      })
-      .catch(() => undefined);
-    return () => listener?.remove();
-  }, [router]);
 
   useEffect(() => {
     // Carrega o estado da conta após montar.

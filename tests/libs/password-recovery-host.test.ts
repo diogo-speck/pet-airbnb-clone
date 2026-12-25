@@ -70,7 +70,7 @@ describe("redirect da recuperação (terceira fatia, deep link)", () => {
     }
   });
 
-  it("no APK (origem localhost do Capacitor) volta para o deep link", () => {
+  it("sem deep link nativo, volta para a origem (localhost do Capacitor)", () => {
     const original = window.location;
     Object.defineProperty(window, "location", {
       value: new URL("https://localhost/"),
@@ -78,7 +78,7 @@ describe("redirect da recuperação (terceira fatia, deep link)", () => {
     });
     try {
       expect(passwordRecoveryRedirect()).toBe(
-        "app.hospedapet.demo://redefinir-senha",
+        "https://localhost/redefinir-senha",
       );
     } finally {
       Object.defineProperty(window, "location", {

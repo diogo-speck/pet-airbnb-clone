@@ -215,12 +215,4 @@ fs.rmSync(path.join(root, "out"), { recursive: true, force: true });
 fs.cpSync(path.join(staging, "out"), path.join(root, "out"), {
   recursive: true,
 });
-
-// 8) Toda rota linkada precisa existir na exportação; rota sem página
-//    vira tela de erro do WebView no aparelho.
-execFileSync(
-  process.execPath,
-  [path.join(root, "scripts", "check-static-routes.mjs")],
-  { stdio: "inherit" },
-);
 console.log("Exportação estática pronta em out/ para o Capacitor.");

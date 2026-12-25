@@ -5,6 +5,7 @@ import { LuLock, LuMail, LuPawPrint, LuPhone, LuUser, LuX } from "react-icons/lu
 import toast from "react-hot-toast";
 
 import { useAuthModal } from "@/app/hooks/usePetUI";
+import { requestPasswordReset } from "@/lib/supabase-account";
 import { useDemo } from "./DemoProvider";
 
 const inputClass =
@@ -34,6 +35,8 @@ const AuthDialog = () => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -128,6 +131,30 @@ const AuthDialog = () => {
     }
   };
 
+  const submitForgot = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Informe um e-mail válido.");
+      return;
+    }
+    setLoading(true);
+    try {
+      // Só confirma depois que a API aceita o pedido. A mensagem é
+      // genérica de propósito: não revela se o e-mail tem conta.
+      await requestPasswordReset(email.trim());
+      setForgotSent(true);
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Não foi possível enviar agora. Tente de novo.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-6"
@@ -150,12 +177,18 @@ const AuthDialog = () => {
             </span>
             <div>
               <p className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">
-                {mode === "register" ? "Criar conta" : "Entrar no HospedaPet"}
+                {forgot
+                  ? "Esqueci minha senha"
+                  : mode === "register"
+                    ? "Criar conta"
+                    : "Entrar no HospedaPet"}
               </p>
               <p className="text-xs text-muted">
-                {mode === "register"
-                  ? "Leva menos de um minuto."
-                  : "Use seu e-mail e senha."}
+                {forgot
+                  ? "A gente manda um link para criar uma nova."
+                  : mode === "register"
+                    ? "Leva menos de um minuto."
+                    : "Use seu e-mail e senha."}
               </p>
             </div>
           </div>
@@ -169,6 +202,7 @@ const AuthDialog = () => {
           </button>
         </div>
 
+        {!forgot && (
         <div className="flex border-b border-line px-4">
           <button
             type="button"
@@ -205,7 +239,90 @@ const AuthDialog = () => {
             />
           </button>
         </div>
+        )}
 
+        {forgot ? (
+          <form
+            onSubmit={submitForgot}
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6"
+          >
+            {forgotSent ? (
+              <>
+                <p
+                  role="status"
+                  className="rounded-xl bg-sand px-4 py-3 text-sm font-bold leading-relaxed text-ink"
+                >
+                  Se este e-mail tiver uma conta no HospedaPet, você vai
+                  receber um link para criar uma nova senha. O link vale
+                  por 1 hora — confira também a caixa de spam.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgot(false);
+                    setForgotSent(false);
+                    setError("");
+                  }}
+                  className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+                >
+                  Voltar para entrar
+                </button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="auth-forgot-email" className={labelClass}>
+                    E-mail da conta
+                  </label>
+                  <div className="relative">
+                    <LuMail
+                      size={16}
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="auth-forgot-email"
+                      type="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="voce@email.com"
+                      autoComplete="email"
+                      className={`${inputClass} pl-11`}
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <p
+                    role="alert"
+                    className="rounded-xl bg-coral-soft px-3.5 py-2.5 text-sm font-bold text-coral-dark"
+                  >
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? "Enviando..." : "Enviar link de recuperação"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgot(false);
+                    setError("");
+                  }}
+                  className="w-full text-center text-sm font-extrabold text-coral-dark transition hover:underline"
+                >
+                  Lembrei minha senha
+                </button>
+              </>
+            )}
+          </form>
+        ) : (
         <form
           onSubmit={submit}
           className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6"
@@ -302,6 +419,21 @@ const AuthDialog = () => {
             </div>
           </div>
 
+          {mode === "login" && authMode === "supabase" && (
+            <div className="-mt-1 text-right">
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setForgot(true);
+                }}
+                className="text-sm font-extrabold text-coral-dark transition hover:underline"
+              >
+                Esqueci minha senha
+              </button>
+            </div>
+          )}
+
           {error && (
             <p
               role="alert"
@@ -329,6 +461,7 @@ const AuthDialog = () => {
               : "Ainda não tem conta? Use a aba Criar conta."}
           </p>
         </form>
+        )}
       </div>
     </div>
   );

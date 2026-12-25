@@ -111,6 +111,8 @@ export interface PetListing {
   rating: number;
   reviewCount: number;
   isNew?: boolean;
+  /** Pausado pelo anfitrião: fora do catálogo público, dono ainda vê. */
+  paused?: boolean;
   images: string[];
   capacity: number;
   species: SpeciesId[];
@@ -1944,6 +1946,12 @@ export function filterListings(
   const query = filters.q ? normalizeText(filters.q) : "";
 
   return listings.filter((listing) => {
+    // Espaço pausado não aparece na vitrine/busca/mapa de ninguém
+    // (o dono gerencia pela área do anfitrião).
+    if (listing.paused) {
+      return false;
+    }
+
     if (
       query &&
       !normalizeText(listing.city).includes(query) &&

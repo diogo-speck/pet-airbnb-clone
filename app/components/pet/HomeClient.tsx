@@ -542,7 +542,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
         className="border-y border-line bg-white/75"
       >
         <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-10">
-          <div className="no-scrollbar flex items-center gap-0.5 overflow-x-auto">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto sm:gap-3">
             {CATEGORIES.map((item) => {
               const Icon = item.icon;
               const selected = cat === item.key;
@@ -553,7 +553,7 @@ const HomeClient: React.FC<HomeFilterProps> = ({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => toggleCategory(item.key)}
-                  className={`relative flex min-w-[88px] flex-1 shrink-0 flex-col items-center gap-1.5 px-3 pb-3.5 pt-4 text-[12px] font-extrabold transition sm:text-[13px] ${
+                  className={`relative flex min-w-[104px] shrink-0 flex-col items-center gap-1.5 px-4 pb-3.5 pt-4 sm:min-w-[112px] sm:flex-1 text-[12px] font-extrabold transition sm:text-[13px] ${
                     selected
                       ? "text-coral-dark"
                       : "text-muted hover:text-ink"

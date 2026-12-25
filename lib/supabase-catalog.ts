@@ -135,6 +135,7 @@ export interface SupabaseListingRow {
   rating: number;
   reviewCount: number;
   isNew: boolean;
+  paused?: boolean;
   images: string;
   capacity: number;
   species: string;
@@ -210,6 +211,7 @@ export function toPetListing(row: SupabaseListingRow): PetListing {
     rating: row.rating,
     reviewCount: row.reviewCount,
     isNew: row.isNew || undefined,
+    paused: row.paused || undefined,
     images: parseJson<string[]>(row.images, []),
     capacity: row.capacity,
     species: parseJson<SpeciesId[]>(row.species, []),
@@ -251,9 +253,9 @@ export function toPetListing(row: SupabaseListingRow): PetListing {
   };
 }
 
-const HOST_COLUMNS =
+export const HOST_COLUMNS =
   "id,name,image,bio,since,superhost,responseTime,backgroundCheck,repeatClientsPct,responseRate,createdAt";
-const REVIEW_COLUMNS = "id,author,pet,rating,date,text,userId";
+export const REVIEW_COLUMNS = "id,author,pet,rating,date,text,userId";
 
 /**
  * Busca o catálogo no Supabase. Retorna null quando não configurado,
@@ -271,7 +273,8 @@ export async function fetchSupabaseCatalog(
     `*,host:User(${HOST_COLUMNS}),reviews:Review(${REVIEW_COLUMNS})`;
   const url =
     `${config.url}/rest/v1/Listing?select=${encodeURIComponent(select)}` +
-    "&order=createdAt.asc";
+    // Pausado pelo anfitrião fica fora do catálogo público (RLS também barra).
+    "&paused=eq.false&order=createdAt.asc";
 
   try {
     const response = await fetchImpl(url, {
@@ -291,7 +294,7 @@ export async function fetchSupabaseCatalog(
       return null;
     }
 
-    return rows.map(toPetListing);
+    return rows.filter((row) => !row.paused).map(toPetListing);
   } catch {
     return null;
   }
@@ -310,7 +313,7 @@ export async function fetchCatalogFallback(
     if (!response.ok) return null;
     const rows = (await response.json()) as SupabaseListingRow[];
     if (!Array.isArray(rows) || rows.length === 0) return null;
-    return rows.map(toPetListing);
+    return rows.filter((row) => !row.paused).map(toPetListing);
   } catch {
     return null;
   }

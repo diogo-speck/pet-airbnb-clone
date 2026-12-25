@@ -72,6 +72,7 @@ model Listing {
   rating           Float    @default(5)
   reviewCount      Int      @default(0)
   isNew            Boolean  @default(false)
+  paused           Boolean  @default(false)
   images           String
   capacity         Int
   species          String

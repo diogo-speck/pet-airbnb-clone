@@ -82,6 +82,7 @@ export function toListing(row: ListingRow): PetListing {
     rating: row.rating,
     reviewCount: row.reviewCount,
     isNew: row.isNew || undefined,
+    paused: row.paused || undefined,
     images: parseJson<string[]>(row.images, []),
     capacity: row.capacity,
     species: parseJson<SpeciesId[]>(row.species, []),

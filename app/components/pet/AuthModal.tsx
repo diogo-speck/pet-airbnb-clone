@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LuLock, LuMail, LuPawPrint, LuPhone, LuUser, LuX } from "react-icons/lu";
 import toast from "react-hot-toast";
 
 import { useAuthModal } from "@/app/hooks/usePetUI";
-import { requestPasswordReset } from "@/lib/supabase-account";
+import {
+  requestPasswordReset,
+  type RecoveryTokens,
+} from "@/lib/supabase-account";
 import { useDemo } from "./DemoProvider";
+import PasteRecoveryLink from "./PasteRecoveryLink";
 
 const inputClass =
   "w-full rounded-xl border-2 border-line bg-white px-4 py-3 text-sm font-semibold text-ink outline-none transition placeholder:font-normal placeholder:text-muted/70 focus:border-coral";
@@ -27,6 +32,7 @@ const AuthDialog = () => {
   const mode = useAuthModal((state) => state.mode);
   const open = useAuthModal((state) => state.open);
   const close = useAuthModal((state) => state.close);
+  const router = useRouter();
   const { refresh, authMode, signIn, signUp } = useDemo();
 
   const [name, setName] = useState("");
@@ -153,6 +159,20 @@ const AuthDialog = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Link colado válido: vai para a tela de nova senha pelo router
+  // (navegação suave, como nas outras rotas do APK). Os tokens vão no
+  // fragmento, igual ao retorno do e-mail, e a tela os limpa da URL
+  // assim que lê — nada fica salvo nem visível aqui.
+  const openResetWithPastedLink = (tokens: RecoveryTokens) => {
+    const hash = new URLSearchParams({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+      type: "recovery",
+    }).toString();
+    close();
+    router.push(`/redefinir-senha/#${hash}`);
   };
 
   return (
@@ -321,6 +341,10 @@ const AuthDialog = () => {
                 </button>
               </>
             )}
+
+            <div className="border-t border-line pt-4">
+              <PasteRecoveryLink onTokens={openResetWithPastedLink} />
+            </div>
           </form>
         ) : (
         <form

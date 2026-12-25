@@ -1,12 +1,211 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import {
+  LuCalendarDays,
+  LuChevronRight,
+  LuHouse,
+  LuPause,
+  LuPlus,
+} from "react-icons/lu";
 
 import { useDemo } from "@/app/components/pet/DemoProvider";
-import { PhotoPicker } from "@/app/components/pet/Photo";
-import { useAuthModal } from "@/app/hooks/usePetUI";
+import { priceLabel } from "@/app/components/pet/format";
+import { PhotoPicker, SafePhoto } from "@/app/components/pet/Photo";
+import { useAuthModal, useHostModal } from "@/app/hooks/usePetUI";
 import useScrollToTop from "@/app/hooks/useScrollToTop";
+
+/**
+ * Resumo de anfitrião dentro do perfil: mesmos dados da área completa
+ * (/anfitriao), sem duplicar escrita — editar/pausar/excluir continuam lá.
+ */
+function HostSummary() {
+  const { ready, user, myListings, hostReservations } = useDemo();
+  const openAuth = useAuthModal((state) => state.open);
+  const openHost = useHostModal((state) => state.onOpen);
+  const loggedIn = Boolean(user && !user.isGuest);
+  const [futureCount, setFutureCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!loggedIn) return;
+    let cancelled = false;
+    hostReservations()
+      .then((reservations) => {
+        if (cancelled) return;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        setFutureCount(
+          reservations.filter(
+            (reservation) =>
+              new Date(`${reservation.endDate.slice(0, 10)}T00:00:00`) >=
+              today,
+          ).length,
+        );
+      })
+      .catch(() => {
+        // Resumo é atalho: se a leitura falhar, a área completa mostra o erro.
+        if (!cancelled) setFutureCount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hostReservations, loggedIn]);
+
+  const onAir = myListings.filter((listing) => !listing.paused).length;
+  const paused = myListings.length - onAir;
+
+  return (
+    <section
+      aria-label="Você como anfitrião"
+      className="mt-6 rounded-[28px] border border-line bg-white p-5 shadow-[0_12px_34px_rgba(34,48,42,0.07)] sm:p-7"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-coral-dark">
+            Anfitrião
+          </p>
+          <h2 className="mt-1 font-display text-2xl font-semibold text-ink">
+            Seus espaços
+          </h2>
+        </div>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-coral-soft text-coral-dark">
+          <LuHouse size={20} aria-hidden="true" />
+        </span>
+      </div>
+
+      {!ready ? (
+        <div className="mt-5 h-20 animate-pulse rounded-2xl bg-sand/60" />
+      ) : myListings.length === 0 ? (
+        <>
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            {loggedIn
+              ? "Você ainda não publicou nenhum espaço. Publique seu cantinho e receba reservas de tutores da sua região."
+              : "Publique um espaço para receber reservas — entrando na conta, ele fica salvo e você acompanha as reservas recebidas."}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={openHost}
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+            >
+              <LuPlus size={16} aria-hidden="true" />
+              Publicar meu espaço
+            </button>
+            {!loggedIn && (
+              <button
+                type="button"
+                onClick={() => openAuth("login")}
+                className="inline-flex h-12 items-center justify-center rounded-xl border-2 border-line bg-white px-6 text-sm font-extrabold text-ink transition hover:border-coral"
+              >
+                Entrar
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            {onAir === 1 ? "1 espaço no ar" : `${onAir} espaços no ar`}
+            {paused > 0 &&
+              ` · ${paused === 1 ? "1 pausado" : `${paused} pausados`}`}
+            {loggedIn && futureCount !== null && (
+              <>
+                {" · "}
+                {futureCount === 0
+                  ? "nenhuma reserva recebida por vir"
+                  : futureCount === 1
+                    ? "1 reserva recebida por vir"
+                    : `${futureCount} reservas recebidas por vir`}
+              </>
+            )}
+            {!loggedIn && " · salvos neste aparelho"}
+          </p>
+
+          <ul className="mt-4 space-y-3">
+            {myListings.slice(0, 3).map((listing) => (
+              <li key={listing.id}>
+                <Link
+                  href="/anfitriao"
+                  className="flex items-center gap-3 rounded-2xl border border-line bg-cream/60 p-3 transition hover:border-coral"
+                >
+                  <span className="relative h-14 w-16 shrink-0 overflow-hidden rounded-xl bg-sand">
+                    <SafePhoto
+                      src={listing.images?.[0]}
+                      alt=""
+                      sizes="64px"
+                    />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-sm font-extrabold text-ink">
+                        {listing.title}
+                      </span>
+                      {listing.paused ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-cream">
+                          <LuPause size={10} aria-hidden="true" />
+                          Pausado
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full bg-moss/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-moss">
+                          No ar
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted">
+                      {listing.neighborhood}, {listing.city} ·{" "}
+                      {priceLabel(listing.price, listing.priceUnit)}
+                    </span>
+                  </span>
+                  <LuChevronRight
+                    size={18}
+                    className="shrink-0 text-muted"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {myListings.length > 3 && (
+            <p className="mt-3 text-xs font-bold text-muted">
+              e mais {myListings.length - 3}{" "}
+              {myListings.length - 3 === 1 ? "espaço" : "espaços"} na área do
+              anfitrião
+            </p>
+          )}
+
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link
+              href="/anfitriao"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+            >
+              <LuCalendarDays size={16} aria-hidden="true" />
+              Área do anfitrião
+            </Link>
+            <button
+              type="button"
+              onClick={openHost}
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-line bg-white px-6 text-sm font-extrabold text-ink transition hover:border-coral"
+            >
+              <LuPlus size={16} aria-hidden="true" />
+              Publicar novo espaço
+            </button>
+            {!loggedIn && (
+              <button
+                type="button"
+                onClick={() => openAuth("login")}
+                className="inline-flex h-12 items-center justify-center rounded-xl border-2 border-line bg-white px-6 text-sm font-extrabold text-ink transition hover:border-coral"
+              >
+                Entrar para ver reservas recebidas
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
 
 const ProfileClient = () => {
   useScrollToTop();
@@ -76,6 +275,8 @@ const ProfileClient = () => {
           </>
         )}
       </div>
+
+      <HostSummary />
     </div>
   );
 };

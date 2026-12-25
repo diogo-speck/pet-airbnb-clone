@@ -19,18 +19,15 @@ const config: CapacitorConfig = {
   appName: "HospedaPet",
   webDir: "out",
   backgroundColor: "#fbf7f0",
-  server: {
-    // Se uma navegação completa falhar no WebView, volta para a home
-    // do app em vez da tela de erro do sistema ("This page couldn't
-    // load"). Vale também sem server.url (bundle embarcado).
-    errorPath: "index.html",
-    ...(serverUrl
-      ? {
+  ...(serverUrl
+    ? {
+        server: {
           url: serverUrl,
           cleartext: serverUrl.startsWith("http://"),
-        }
-      : {}),
-  },
+          errorPath: "index.html",
+        },
+      }
+    : {}),
   android: {
     backgroundColor: "#fbf7f0",
   },

@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { filterListings, PET_LISTINGS } from "@/app/components/pet/data";
 import {
-  isNativeApp,
   parseRecoveryUrl,
   passwordRecoveryRedirect,
-  RECOVERY_DEEP_LINK,
   translateDbError,
 } from "@/lib/supabase-account";
 import { toPetListing, type SupabaseListingRow } from "@/lib/supabase-catalog";
@@ -21,7 +19,7 @@ describe("parseRecoveryUrl", () => {
 
   it("extrai tokens do deep link do APK", () => {
     const { tokens } = parseRecoveryUrl(
-      `${RECOVERY_DEEP_LINK}#access_token=aaa&refresh_token=bbb&expires_in=3600&type=recovery`,
+      `app.hospedapet.demo://redefinir-senha#access_token=aaa&refresh_token=bbb&expires_in=3600&type=recovery`,
     );
     expect(tokens?.accessToken).toBe("aaa");
   });
@@ -53,15 +51,41 @@ describe("parseRecoveryUrl", () => {
   });
 });
 
-describe("redirect da recuperação no APK", () => {
-  it("origem localhost (servidor local do Capacitor) é app nativo", () => {
-    // jsdom roda em http://localhost:3000 por padrão, como o WebView
-    // do APK (https://localhost). Sem isso o e-mail voltava para
-    // https://localhost/redefinir-senha, página que não carrega no
-    // navegador do celular.
-    expect(window.location.hostname).toBe("localhost");
-    expect(isNativeApp()).toBe(true);
-    expect(passwordRecoveryRedirect()).toBe(RECOVERY_DEEP_LINK);
+describe("redirect da recuperação (terceira fatia, deep link)", () => {
+  it("na web volta para /redefinir-senha da própria origem", () => {
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      value: new URL("https://hospedapet.exemplo.com/"),
+      configurable: true,
+    });
+    try {
+      expect(passwordRecoveryRedirect()).toBe(
+        "https://hospedapet.exemplo.com/redefinir-senha",
+      );
+    } finally {
+      Object.defineProperty(window, "location", {
+        value: original,
+        configurable: true,
+      });
+    }
+  });
+
+  it("no APK (origem localhost do Capacitor) volta para o deep link", () => {
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      value: new URL("https://localhost/"),
+      configurable: true,
+    });
+    try {
+      expect(passwordRecoveryRedirect()).toBe(
+        "app.hospedapet.demo://redefinir-senha",
+      );
+    } finally {
+      Object.defineProperty(window, "location", {
+        value: original,
+        configurable: true,
+      });
+    }
   });
 });
 

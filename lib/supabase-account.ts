@@ -791,8 +791,8 @@ export function isNativeApp(): boolean {
     // Rede de segurança: dentro do APK a origem é https://localhost
     // (servidor local do Capacitor). Se a detecção acima falhar, o
     // redirect do e-mail iria para https://localhost/redefinir-senha,
-    // que no navegador do celular é uma página que não carrega
-    // ("This page couldn't load"). Localhost aqui = app nativo.
+    // que no navegador do celular é uma página que não carrega.
+    // Localhost aqui = app nativo.
     if (window.location.hostname === "localhost") return true;
     return Boolean(
       (window as unknown as { androidBridge?: unknown }).androidBridge,

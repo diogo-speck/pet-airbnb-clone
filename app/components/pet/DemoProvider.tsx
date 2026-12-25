@@ -30,10 +30,10 @@ import {
   ensureProfile,
   fetchAccountState,
   freshSession,
+  parseRecoveryUrl,
   signIn as supabaseSignIn,
   signOut as supabaseSignOut,
   signUp as supabaseSignUp,
-  parseRecoveryUrl,
   supabaseConfig,
   type HostReservation,
   type SupabaseSession,
@@ -800,15 +800,21 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
     const openRecovery = (url?: string) => {
       if (!url) return;
+      // Mesmo link nunca abre duas vezes na mesma sessão (getLaunchUrl
+      // + appUrlOpen retido podem entregar a mesma URL).
+      try {
+        if (window.sessionStorage.getItem("hospedapet-recovery-url") === url) return;
+        window.sessionStorage.setItem("hospedapet-recovery-url", url);
+      } catch {
+        // Sem sessionStorage: segue sem a guarda.
+      }
       const { tokens, error } = parseRecoveryUrl(url);
       if (!tokens && !error) return;
       const hash = url.includes("#") ? url.slice(url.indexOf("#")) : "";
       // Navegação suave (router), nunca location.assign: no APK o
-      // servidor local do Capacitor (html5mode) responde qualquer
-      // caminho sem extensão com o index.html da RAIZ, então uma
-      // navegação completa para /redefinir-senha/ carregava a home
-      // (ou a tela de erro do WebView), nunca a tela de nova senha.
-      // Pelo router, a página exportada é buscada pelo payload RSC.
+      // servidor local do Capacitor responde caminho sem extensão com
+      // o index.html da raiz, então navegação completa nunca carregava
+      // a tela de nova senha.
       router.push(`/redefinir-senha/${hash}`);
     };
 

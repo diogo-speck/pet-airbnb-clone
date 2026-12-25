@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Fraunces, Nunito } from "next/font/google";
 import { Toaster } from "react-hot-toast";
@@ -8,6 +8,7 @@ import HostModal from "./components/pet/HostModal";
 import BackToTop from "./components/pet/BackToTop";
 import { DemoProvider } from "./components/pet/DemoProvider";
 import PetFooter from "./components/pet/Footer";
+import MobileBottomNav from "./components/pet/MobileBottomNav";
 import PetNavbar from "./components/pet/Navbar";
 import SearchModal from "./components/pet/SearchModal";
 import "./globals.css";
@@ -24,6 +25,15 @@ const fraunces = Fraunces({
   display: "swap",
 });
 
+
+// viewportFit cover: as barras usam env(safe-area-inset-*) de verdade
+// no APK — inferior sem ficar atrás dos gestos, superior (header/main/
+// toasts/modais) sem ficar sob o relógio/ícones da barra de status.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   title: "HospedaPet | Hospedagem pet com cara de casa",
@@ -42,6 +52,7 @@ export default function RootLayout({
         <DemoProvider>
           <Toaster
             position="top-center"
+            containerStyle={{ top: "calc(0.5rem + env(safe-area-inset-top))" }}
             toastOptions={{
               style: {
                 borderRadius: "14px",
@@ -63,8 +74,9 @@ export default function RootLayout({
           <Suspense fallback={null}>
             <PetNavbar />
           </Suspense>
-          <main className="min-h-[70vh] pt-[72px]">{children}</main>
+          <main className="min-h-[70vh] pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[calc(72px+env(safe-area-inset-top))] lg:pb-0">{children}</main>
           <PetFooter />
+          <MobileBottomNav />
           <BackToTop />
         </DemoProvider>
       </body>

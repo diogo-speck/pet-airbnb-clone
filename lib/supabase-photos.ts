@@ -1,4 +1,5 @@
 import {
+  NETWORK_ERROR_MESSAGE,
   supabaseConfig,
   type SupabaseSession,
 } from "@/lib/supabase-account";
@@ -103,24 +104,36 @@ export async function uploadPhoto(
   const config = requirePhotoConfig();
   const blob = await compressPhoto(file, kind);
   const path = photoPath(session.userId, kind);
-  const response = await fetch(
-    `${config.url}/storage/v1/object/${PHOTO_BUCKET}/${path}`,
-    {
-      method: "POST",
-      headers: {
-        apikey: config.anonKey,
-        Authorization: `Bearer ${session.accessToken}`,
-        "Content-Type": "image/jpeg",
-        "x-upsert": "false",
+  let response: Response;
+  try {
+    response = await fetch(
+      `${config.url}/storage/v1/object/${PHOTO_BUCKET}/${path}`,
+      {
+        method: "POST",
+        headers: {
+          apikey: config.anonKey,
+          Authorization: `Bearer ${session.accessToken}`,
+          "Content-Type": "image/jpeg",
+          "x-upsert": "false",
+        },
+        body: blob,
       },
-      body: blob,
-    },
-  );
+    );
+  } catch {
+    // Rede caiu no meio do envio (ex.: 4G): nunca vazar "Failed to fetch".
+    throw new Error(
+      "A conexão caiu ao enviar a foto. Confira a internet e tente de novo — o formulário continua aqui.",
+    );
+  }
   if (!response.ok) {
-    const data = (await response.json().catch(() => ({}))) as {
-      message?: string;
-    };
-    throw new Error(data.message ?? "Não foi possível enviar a foto.");
+    await response.json().catch(() => ({}));
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("Sua sessão expirou. Entre de novo para enviar fotos.");
+    }
+    if (response.status === 413) {
+      throw new Error("Essa imagem é muito grande. Tente uma menor.");
+    }
+    throw new Error("Não foi possível enviar a foto. Tente de novo.");
   }
   return publicPhotoUrl(config.url, path);
 }
@@ -133,16 +146,21 @@ export async function deletePhoto(
   const path = photoPathFromUrl(url);
   if (!path || !path.startsWith(`${session.userId}/`)) return;
   const config = requirePhotoConfig();
-  const response = await fetch(
-    `${config.url}/storage/v1/object/${PHOTO_BUCKET}/${path}`,
-    {
-      method: "DELETE",
-      headers: {
-        apikey: config.anonKey,
-        Authorization: `Bearer ${session.accessToken}`,
+  let response: Response;
+  try {
+    response = await fetch(
+      `${config.url}/storage/v1/object/${PHOTO_BUCKET}/${path}`,
+      {
+        method: "DELETE",
+        headers: {
+          apikey: config.anonKey,
+          Authorization: `Bearer ${session.accessToken}`,
+        },
       },
-    },
-  );
+    );
+  } catch {
+    throw new Error(NETWORK_ERROR_MESSAGE);
+  }
   if (!response.ok) {
     throw new Error("Não foi possível apagar a foto antiga.");
   }

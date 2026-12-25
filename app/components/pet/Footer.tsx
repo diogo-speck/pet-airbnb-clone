@@ -24,7 +24,7 @@ const PetFooter = () => {
 
   return (
     <footer className="mt-24 bg-ink text-cream">
-      <div className="mx-auto w-full max-w-[1240px] px-5 py-14 sm:px-8 lg:px-10">
+      <div className="mx-auto w-full max-w-[1240px] px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-14 sm:px-8 lg:px-10 lg:pb-14">
         <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <div>
             <Logo light />

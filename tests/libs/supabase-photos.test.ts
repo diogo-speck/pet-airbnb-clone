@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   photoPath,
+  uploadPhoto,
   photoPathFromUrl,
   publicPhotoUrl,
   validatePhotoFile,
@@ -44,5 +45,23 @@ describe("photoPath", () => {
     expect(photoPathFromUrl(url)).toBe("user-1/pet/abc.jpg");
     expect(photoPathFromUrl("/images/pet/l1.jpg")).toBeNull();
     expect(photoPathFromUrl(null)).toBeNull();
+  });
+});
+
+describe("uploadPhoto com rede caindo", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("traduz Failed to fetch para pt-BR, sem vazar inglês", async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://projeto.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-teste";
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => { throw new Error("sem suporte"); }));
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    const file = new File(["foto"], "foto.jpg", { type: "image/jpeg" });
+    await expect(
+      uploadPhoto(
+        { accessToken: "t", refreshToken: "r", expiresAt: 0, userId: "user-1", email: null },
+        "espaco",
+        file,
+      ),
+    ).rejects.toThrow(/conexão caiu ao enviar a foto/);
   });
 });

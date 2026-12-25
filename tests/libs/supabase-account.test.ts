@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  friendlyErrorMessage,
   listingToRow,
   rowToTrip,
   translateAuthError,
@@ -88,5 +89,17 @@ describe("listingToRow", () => {
     expect(row.specialties).toBe("[]");
     expect(row.latitude).toBe(-26.925);
     expect(row.longitude).toBe(-48.678);
+  });
+});
+
+describe("friendlyErrorMessage", () => {
+  it("nunca vaza Failed to fetch cru", () => {
+    expect(friendlyErrorMessage(new TypeError("Failed to fetch"), "x")).toContain("Sem conexão");
+    expect(friendlyErrorMessage(new Error("NetworkError when attempting to fetch resource."), "x")).toContain("Sem conexão");
+    expect(friendlyErrorMessage(new Error("Load failed"), "x")).toContain("Sem conexão");
+  });
+  it("mantém mensagem pt-BR já tratada e usa fallback sem erro", () => {
+    expect(friendlyErrorMessage(new Error("Sua sessão expirou."), "x")).toContain("sessão expirou");
+    expect(friendlyErrorMessage(null, "Não foi possível.")).toBe("Não foi possível.");
   });
 });

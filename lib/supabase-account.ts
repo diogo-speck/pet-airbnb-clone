@@ -35,6 +35,27 @@ export interface SupabaseSession {
 
 const SESSION_KEY = "hospedapet-supabase-session";
 
+export const NETWORK_ERROR_MESSAGE =
+  "Sem conexão agora. Confira a internet e tente de novo — nada foi perdido.";
+
+/**
+ * Mensagem segura para mostrar ao usuário: falha de rede do navegador
+ * ("Failed to fetch" e afins) nunca vaza crua/em inglês.
+ */
+export function friendlyErrorMessage(error: unknown, fallback: string): string {
+  const raw = error instanceof Error ? error.message : "";
+  const text = raw.toLowerCase();
+  if (
+    text.includes("failed to fetch") ||
+    text.includes("network") ||
+    text.includes("load failed") ||
+    text.includes("fetch")
+  ) {
+    return NETWORK_ERROR_MESSAGE;
+  }
+  return raw || fallback;
+}
+
 export function supabaseConfig(): SupabaseCatalogConfig | null {
   return supabaseCatalogConfig({
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -107,14 +128,20 @@ async function authRequest(
   body: Record<string, unknown>,
 ): Promise<AuthResponse> {
   const config = requireConfig();
-  const response = await fetch(`${config.url}/auth/v1/${path}`, {
-    method: "POST",
-    headers: {
-      apikey: config.anonKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${config.url}/auth/v1/${path}`, {
+      method: "POST",
+      headers: {
+        apikey: config.anonKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // Sem status: freshSession mantém a sessão em falha de rede.
+    throw new Error(NETWORK_ERROR_MESSAGE);
+  }
   const data = (await response.json().catch(() => ({}))) as AuthResponse;
   if (!response.ok) {
     const raw = data.msg ?? data.message ?? data.error_description ?? "";
@@ -265,9 +292,7 @@ async function rest<T>(
       },
     });
   } catch {
-    throw new Error(
-      "Sem conexão agora. Confira a internet e tente de novo.",
-    );
+    throw new Error(NETWORK_ERROR_MESSAGE);
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) {

@@ -438,10 +438,17 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     }
     return {} as T;
   }
-  const response = await fetch(path, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    });
+  } catch {
+    throw new Error(
+      "Sem conexão agora. Confira a internet e tente de novo — nada foi perdido.",
+    );
+  }
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {

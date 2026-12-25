@@ -91,7 +91,7 @@ const PetNavbar = () => {
   }, [openHost]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-line/80 bg-cream/92 backdrop-blur-xl">
+    <header className="fixed inset-x-0 top-0 z-40 border-b pt-[env(safe-area-inset-top)] border-line/80 bg-cream/92 backdrop-blur-xl">
       <div className="mx-auto flex h-[72px] w-full max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Logo />
 

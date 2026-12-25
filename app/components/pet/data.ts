@@ -236,6 +236,34 @@ export const DESTINATIONS: { city: string; uf: string }[] = [
   { city: "Atibaia", uf: "SP" },
 ];
 
+/**
+ * Cidade livre ao publicar/editar: aceita qualquer cidade digitada.
+ * Se for uma das cidades conhecidas (sem diferenciar acento/caixa),
+ * devolve o nome canônico e a UF dela; senão, usa a UF informada
+ * (2 letras) e preserva a cidade como digitada. Devolve null quando
+ * falta cidade ou a UF é inválida, para a tela mostrar o erro.
+ */
+export function resolveCityInput(
+  cityInput: string,
+  ufInput?: string,
+): { city: string; uf: string } | null {
+  const city = cityInput.trim().replace(/\s+/g, " ");
+  if (city.length < 2) {
+    return null;
+  }
+  const known = DESTINATIONS.find(
+    (item) => normalizeText(item.city) === normalizeText(city),
+  );
+  if (known) {
+    return { city: known.city, uf: known.uf };
+  }
+  const uf = (ufInput ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(uf)) {
+    return null;
+  }
+  return { city, uf };
+}
+
 export const SPECIES_LABEL: Record<SpeciesId, string> = {
   caes: "cães",
   gatos: "gatos",

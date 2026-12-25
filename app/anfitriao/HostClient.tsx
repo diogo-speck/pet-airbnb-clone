@@ -19,7 +19,13 @@ import {
   useDemo,
   type HostReservation,
 } from "@/app/components/pet/DemoProvider";
-import { listingHref, SERVICE_META, type PetListing } from "@/app/components/pet/data";
+import {
+  DESTINATIONS,
+  listingHref,
+  resolveCityInput,
+  SERVICE_META,
+  type PetListing,
+} from "@/app/components/pet/data";
 import {
   brl,
   formatRangeLong,
@@ -435,6 +441,7 @@ function EditListingForm({
     title: string;
     description: string;
     city: string;
+    state: string;
     neighborhood: string;
     price: number;
     capacity: number;
@@ -446,6 +453,7 @@ function EditListingForm({
   const [title, setTitle] = useState(listing.title);
   const [description, setDescription] = useState(listing.description);
   const [city, setCity] = useState(listing.city);
+  const [uf, setUf] = useState(listing.state);
   const [neighborhood, setNeighborhood] = useState(listing.neighborhood);
   const [price, setPrice] = useState(String(listing.price));
   const [capacity, setCapacity] = useState(listing.capacity);
@@ -488,8 +496,9 @@ function EditListingForm({
       setError("Informe um preço válido.");
       return;
     }
-    if (!city.trim() || !neighborhood.trim()) {
-      setError("Informe cidade e bairro.");
+    const destination = resolveCityInput(city, uf);
+    if (!destination || !neighborhood.trim()) {
+      setError("Informe cidade, UF com 2 letras e bairro.");
       return;
     }
     setSaving(true);
@@ -497,7 +506,8 @@ function EditListingForm({
       await onSave({
         title: title.trim(),
         description: description.trim(),
-        city: city.trim(),
+        city: destination.city,
+        state: destination.uf,
         neighborhood: neighborhood.trim(),
         price: Math.min(5000, numericPrice),
         capacity,
@@ -565,8 +575,37 @@ function EditListingForm({
           <input
             id={`edit-city-${listing.id}`}
             value={city}
-            onChange={(event) => setCity(event.target.value)}
+            list={`edit-city-suggestions-${listing.id}`}
+            onChange={(event) => {
+              const next = event.target.value;
+              setCity(next);
+              const known = resolveCityInput(next);
+              if (known) {
+                setUf(known.uf);
+              }
+            }}
             className={inputClass}
+          />
+          <datalist id={`edit-city-suggestions-${listing.id}`}>
+            {DESTINATIONS.map((item) => (
+              <option key={item.city} value={item.city}>
+                {item.city} — {item.uf}
+              </option>
+            ))}
+          </datalist>
+        </div>
+        <div>
+          <label htmlFor={`edit-uf-${listing.id}`} className={labelClass}>
+            UF
+          </label>
+          <input
+            id={`edit-uf-${listing.id}`}
+            value={uf}
+            onChange={(event) =>
+              setUf(event.target.value.toUpperCase().slice(0, 2))
+            }
+            maxLength={2}
+            className={`${inputClass} uppercase`}
           />
         </div>
         <div>
@@ -745,7 +784,7 @@ function DeleteListingDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/45 backdrop-blur-[2px] sm:items-center sm:p-6"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/45 pt-[env(safe-area-inset-top)] backdrop-blur-[2px] sm:items-center sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

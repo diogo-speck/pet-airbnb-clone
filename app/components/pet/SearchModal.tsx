@@ -116,8 +116,8 @@ const SearchDialog = () => {
       query.set("cat", previousCategory);
     }
 
-    if (destination) {
-      query.set("q", destination);
+    if (destination.trim()) {
+      query.set("q", destination.trim());
     }
 
     if (datesTouched && range.startDate && range.endDate) {
@@ -141,7 +141,7 @@ const SearchDialog = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-6"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/45 p-0 pt-[env(safe-area-inset-top)] backdrop-blur-[2px] sm:items-center sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           close();
@@ -290,8 +290,34 @@ const SearchDialog = () => {
                 Para onde seu pet vai?
               </h2>
               <p className="mt-1.5 text-sm text-muted">
-                Escolha uma cidade ou explore todos os destinos.
+                Escolha uma cidade, digite outra cidade ou bairro, ou explore
+                todos os destinos.
               </p>
+
+              <div className="mt-5">
+                <label
+                  htmlFor="search-destination"
+                  className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
+                >
+                  Cidade ou bairro
+                </label>
+                <input
+                  id="search-destination"
+                  value={destination}
+                  list="search-city-suggestions"
+                  onChange={(event) => setDestination(event.target.value)}
+                  placeholder="Ex.: Balneário Camboriú ou Centro"
+                  autoComplete="off"
+                  className="w-full rounded-xl border-2 border-line bg-white px-4 py-3 text-sm font-semibold text-ink outline-none transition placeholder:font-normal placeholder:text-muted/70 focus:border-coral"
+                />
+                <datalist id="search-city-suggestions">
+                  {DESTINATIONS.map((item) => (
+                    <option key={item.city} value={item.city}>
+                      {item.city} — {item.uf}
+                    </option>
+                  ))}
+                </datalist>
+              </div>
 
               <div className="mt-5 grid grid-cols-2 gap-2.5">
                 <button

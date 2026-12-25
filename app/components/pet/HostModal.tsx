@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LuCamera,
   LuCheck,
@@ -32,6 +32,7 @@ const LocationPicker = dynamic(
     ),
   },
 );
+import { friendlyErrorMessage } from "@/lib/supabase-account";
 import { useDemo } from "./DemoProvider";
 import { SafePhoto } from "./Photo";
 import {
@@ -42,6 +43,7 @@ import {
   SERVICE_META,
   SPECIALTY_META,
   listingHref,
+  resolveCityInput,
   type ExoticSpeciesId,
   type NicheFeatureKey,
   type PetListing,
@@ -74,6 +76,7 @@ const HostDialog = () => {
 
   const [service, setService] = useState<ServiceId>("hospedagem");
   const [city, setCity] = useState(DESTINATIONS[0].city);
+  const [uf, setUf] = useState(DESTINATIONS[0].uf);
   const [neighborhood, setNeighborhood] = useState("");
   const [pin, setPin] = useState<Coordinates | null>(null);
   const [title, setTitle] = useState("");
@@ -86,6 +89,11 @@ const HostDialog = () => {
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
+  // Id estável entre tentativas: se a rede cair depois de o banco gravar,
+  // tentar de novo reusa o mesmo id (on_conflict ignora) e não duplica.
+  const listingIdRef = useRef<string | null>(null);
+  // Fotos já enviadas nesta abertura do formulário: retry não reenvia.
+  const uploadedRef = useRef(new Map<File, string>());
   const [specialties, setSpecialties] = useState<SpecialtyId[]>([]);
   const [exoticSpecies, setExoticSpecies] = useState<ExoticSpeciesId[]>([]);
   const [features, setFeatures] = useState<Record<NicheFeatureKey, boolean>>({
@@ -180,8 +188,13 @@ const HostDialog = () => {
       return;
     }
 
-    const destination =
-      DESTINATIONS.find((item) => item.city === city) ?? DESTINATIONS[0];
+    const destination = resolveCityInput(city, uf);
+    if (!destination) {
+      setError(
+        "Informe a cidade e a UF com 2 letras (ex.: Balneário Camboriú, SC).",
+      );
+      return;
+    }
     const unit = SERVICE_META[service].unit;
     const hasExotic = specialties.includes("exoticos");
     const hasExclusive = specialties.includes("exclusivo");
@@ -215,16 +228,29 @@ const HostDialog = () => {
       }
       setPublishing(true);
       try {
-        images = await Promise.all(photos.map((file) => uploadPhoto("espaco", file)));
+        images = await Promise.all(
+          photos.map(async (file) => {
+            const done = uploadedRef.current.get(file);
+            if (done) return done;
+            const url = await uploadPhoto("espaco", file);
+            uploadedRef.current.set(file, url);
+            return url;
+          }),
+        );
       } catch (uploadError) {
         setPublishing(false);
-        setError(uploadError instanceof Error ? uploadError.message : "Não foi possível enviar as fotos.");
+        setError(
+          friendlyErrorMessage(
+            uploadError,
+            "Não foi possível enviar as fotos. Tente de novo.",
+          ),
+        );
         return;
       }
     }
 
     const listing: PetListing = {
-      id: `meu-espaco-${Date.now()}`,
+      id: (listingIdRef.current ??= `meu-espaco-${Date.now()}`),
       title: cleanTitle,
       description: cleanDescription,
       city: destination.city,
@@ -296,9 +322,14 @@ const HostDialog = () => {
     setPublishing(true);
     try {
       await addListing(listing);
-    } catch {
+    } catch (publishError) {
       setPublishing(false);
-      setError("Não foi possível publicar agora. Confira a conexão e tente de novo — seu formulário continua aqui.");
+      setError(
+        friendlyErrorMessage(
+          publishError,
+          "Não foi possível publicar agora. Confira a conexão e tente de novo — seu formulário continua aqui.",
+        ),
+      );
       return;
     }
     setPublishing(false);
@@ -311,7 +342,7 @@ const HostDialog = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-6"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/45 p-0 pt-[env(safe-area-inset-top)] backdrop-blur-[2px] sm:items-center sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           close();
@@ -386,26 +417,53 @@ const HostDialog = () => {
             </div>
           </section>
 
-          <section className="grid gap-4 sm:grid-cols-2">
+          <section className="grid gap-4 sm:grid-cols-[1fr_88px_1fr]">
             <div>
               <label htmlFor="host-city" className={labelClass}>
                 Cidade
               </label>
-              <select
+              <input
                 id="host-city"
                 value={city}
+                list="host-city-suggestions"
                 onChange={(event) => {
-                  setCity(event.target.value);
-                  setPin(null);
+                  const next = event.target.value;
+                  setCity(next);
+                  const known = resolveCityInput(next);
+                  if (known) {
+                    setUf(known.uf);
+                  }
                 }}
-                className={`${inputClass} appearance-none`}
-              >
+                placeholder="Ex.: Balneário Camboriú"
+                autoComplete="address-level2"
+                className={inputClass}
+              />
+              <datalist id="host-city-suggestions">
                 {DESTINATIONS.map((item) => (
                   <option key={item.city} value={item.city}>
                     {item.city} — {item.uf}
                   </option>
                 ))}
-              </select>
+              </datalist>
+              <p className="mt-1.5 text-xs text-muted">
+                Qualquer cidade vale — as sugestões são só um atalho.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="host-uf" className={labelClass}>
+                UF
+              </label>
+              <input
+                id="host-uf"
+                value={uf}
+                onChange={(event) =>
+                  setUf(event.target.value.toUpperCase().slice(0, 2))
+                }
+                placeholder="SC"
+                autoComplete="address-level1"
+                maxLength={2}
+                className={`${inputClass} uppercase`}
+              />
             </div>
             <div>
               <label htmlFor="host-neighborhood" className={labelClass}>
@@ -432,7 +490,12 @@ const HostDialog = () => {
               <p className="text-xs leading-relaxed text-muted">
                 {pin
                   ? "Pino marcado. Mostramos só a região aproximada — nunca o endereço exato."
-                  : "Toque no mapa ou arraste o pino. Se preferir, publique só com cidade e bairro."}
+                  : resolveCityInput(city) &&
+                      DESTINATIONS.some(
+                        (item) => item.city === resolveCityInput(city)?.city,
+                      )
+                    ? "Toque no mapa ou arraste o pino. Se preferir, publique só com cidade e bairro."
+                    : "Cidade nova no HospedaPet: arraste o mapa até ela e toque para marcar o pino, ou publique só com cidade e bairro."}
               </p>
               {pin && (
                 <button
@@ -779,7 +842,7 @@ const HostDialog = () => {
                 disabled={publishing}
                 className="inline-flex h-12 items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark disabled:opacity-60"
               >
-                {publishing ? "Publicando…" : "Publicar espaço"}
+                {publishing ? "Publicando…" : error ? "Tentar de novo" : "Publicar espaço"}
               </button>
             </div>
           </div>

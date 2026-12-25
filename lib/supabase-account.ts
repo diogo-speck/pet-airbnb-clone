@@ -114,7 +114,11 @@ async function authRequest(
   const data = (await response.json().catch(() => ({}))) as AuthResponse;
   if (!response.ok) {
     const raw = data.msg ?? data.message ?? data.error_description ?? "";
-    throw new Error(translateAuthError(raw));
+    const error = new Error(translateAuthError(raw)) as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -136,7 +140,37 @@ export function translateAuthError(raw: string): string {
   if (text.includes("rate limit") || text.includes("too many")) {
     return "Muitas tentativas. Aguarde um pouco e tente de novo.";
   }
-  return raw || "Não foi possível continuar.";
+  if (text.includes("invalid format") || text.includes("validate email")) {
+    return "Confira o e-mail digitado.";
+  }
+  if (text.includes("fetch") || text.includes("network")) {
+    return "Sem conexão agora. Confira a internet e tente de novo.";
+  }
+  // Nunca mostrar erro técnico/em inglês para o usuário.
+  if (raw) console.warn("auth error:", raw);
+  return "Não foi possível continuar. Tente de novo.";
+}
+
+/** Traduz erro do banco (PostgREST) para uma frase em pt-BR. */
+export function translateDbError(raw: string, status?: number): string {
+  const text = raw.toLowerCase();
+  if (status === 401 || text.includes("jwt")) {
+    return "Sua sessão expirou. Entre de novo para continuar.";
+  }
+  if (text.includes("row-level security") || status === 403) {
+    return "Você não tem permissão para fazer isso nesta conta.";
+  }
+  if (text.includes("duplicate key") || text.includes("unique constraint")) {
+    return "Isso já estava salvo na sua conta.";
+  }
+  if (text.includes("foreign key")) {
+    return "Esse registro aponta para algo que não existe mais.";
+  }
+  if (text.includes("fetch") || text.includes("network")) {
+    return "Sem conexão agora. Confira a internet e tente de novo.";
+  }
+  if (raw) console.warn("db error:", status, raw);
+  return "Não foi possível salvar agora. Tente de novo.";
 }
 
 export async function signUp(
@@ -190,9 +224,15 @@ export async function freshSession(): Promise<SupabaseSession | null> {
     );
     saveSession(renewed);
     return renewed;
-  } catch {
-    saveSession(null);
-    return null;
+  } catch (error) {
+    // Só desloga se o refresh token foi recusado de verdade; falha de
+    // rede mantém a sessão para tentar de novo (senão parece perda de dados).
+    const status = (error as { status?: number })?.status;
+    if (status === 400 || status === 401) {
+      saveSession(null);
+      return null;
+    }
+    return session;
   }
 }
 
@@ -202,7 +242,9 @@ async function rest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const config = requireConfig();
-  const response = await fetch(`${config.url}/rest/v1/${path}`, {
+  let response: Response;
+  try {
+    response = await fetch(`${config.url}/rest/v1/${path}`, {
     ...init,
     headers: {
       apikey: config.anonKey,
@@ -210,14 +252,19 @@ async function rest<T>(
       "Content-Type": "application/json",
       Prefer: "return=representation",
       ...(init.headers ?? {}),
-    },
-  });
+      },
+    });
+  } catch {
+    throw new Error(
+      "Sem conexão agora. Confira a internet e tente de novo.",
+    );
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message =
       (data as { message?: string } | null)?.message ??
       "Não foi possível salvar no banco.";
-    throw new Error(message);
+    throw new Error(translateDbError(message, response.status));
   }
   return data as T;
 }

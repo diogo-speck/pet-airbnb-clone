@@ -434,9 +434,18 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
   const reviews = [...extraReviews, ...listing.reviews];
   const reviewCount = listing.reviewCount + extraReviews.length;
 
-  const openMessage = () => {
-    const conversationId = ensureConversation(listing.id);
-    router.push(conversationHref(conversationId));
+  const [openingChat, setOpeningChat] = useState(false);
+  const openMessage = async () => {
+    if (openingChat) return;
+    setOpeningChat(true);
+    try {
+      const conversationId = await ensureConversation(listing.id);
+      router.push(conversationHref(conversationId));
+    } catch {
+      // Provider já avisou o erro.
+    } finally {
+      setOpeningChat(false);
+    }
   };
 
   const facts: { icon: IconType; title: string; subtitle: string }[] = [
@@ -763,7 +772,7 @@ const ListingView = ({ listing }: { listing: PetListing }) => {
               </button>
               <button
                 type="button"
-                onClick={openMessage}
+                onClick={() => void openMessage()}
                 className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-5 text-sm font-extrabold text-ink transition hover:border-ink/30"
               >
                 <LuMessageSquare size={16} aria-hidden="true" />

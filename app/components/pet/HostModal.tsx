@@ -160,6 +160,7 @@ const HostDialog = () => {
   };
 
   const publish = async () => {
+    if (publishing) return;
     const numericPrice = Math.round(Number(price.replace(",", ".")));
     const cleanTitle = title.trim();
     const cleanDescription = description.trim();
@@ -220,7 +221,6 @@ const HostDialog = () => {
         setError(uploadError instanceof Error ? uploadError.message : "Não foi possível enviar as fotos.");
         return;
       }
-      setPublishing(false);
     }
 
     const listing: PetListing = {
@@ -293,7 +293,15 @@ const HostDialog = () => {
       reviews: [],
     };
 
-    addListing(listing);
+    setPublishing(true);
+    try {
+      await addListing(listing);
+    } catch {
+      setPublishing(false);
+      setError("Não foi possível publicar agora. Confira a conexão e tente de novo — seu formulário continua aqui.");
+      return;
+    }
+    setPublishing(false);
     close();
     toast.success("Seu espaço está no ar!");
     router.push(listingHref(listing.id));
@@ -768,9 +776,10 @@ const HostDialog = () => {
               <button
                 type="button"
                 onClick={() => void publish()}
-                className="inline-flex h-12 items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+                disabled={publishing}
+                className="inline-flex h-12 items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark disabled:opacity-60"
               >
-                {publishing ? "Enviando fotos…" : "Publicar espaço"}
+                {publishing ? "Publicando…" : "Publicar espaço"}
               </button>
             </div>
           </div>

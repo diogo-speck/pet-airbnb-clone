@@ -49,31 +49,51 @@ const TripsClient = () => {
     ensureConversation,
   } = useDemo();
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
   const [reviewListing, setReviewListing] = useState<PetListing | null>(null);
 
-  const ordered = useMemo(
-    () =>
-      [...trips].sort(
+  const ordered = useMemo(() => {
+    const upcoming = trips
+      .filter((trip) => new Date(trip.endDate).getTime() >= now)
+      .sort(
         (a, b) =>
           new Date(a.startDate).getTime() - new Date(b.startDate).getTime(),
-      ),
-    [trips],
-  );
+      );
+    const past = trips
+      .filter((trip) => new Date(trip.endDate).getTime() < now)
+      .sort(
+        (a, b) =>
+          new Date(b.startDate).getTime() - new Date(a.startDate).getTime(),
+      );
+    return [...upcoming, ...past];
+  }, [trips, now]);
 
-  const onConfirmCancel = (tripId: string) => {
-    cancelTrip(tripId);
-    setConfirming(null);
-    toast.success("Reserva cancelada. As datas ficaram livres de novo.");
+  const onConfirmCancel = async (tripId: string) => {
+    try {
+      await cancelTrip(tripId);
+      setConfirming(null);
+      toast.success("Reserva cancelada. As datas ficaram livres de novo.");
+    } catch {
+      // Provider já avisou o erro.
+    }
   };
 
-  const onCancelMeet = (meetGreetId: string) => {
-    cancelMeetGreet(meetGreetId);
-    toast.success("Meet & Greet cancelado.");
+  const onCancelMeet = async (meetGreetId: string) => {
+    try {
+      await cancelMeetGreet(meetGreetId);
+      toast.success("Meet & Greet cancelado.");
+    } catch {
+      // Provider já avisou o erro.
+    }
   };
 
-  const openChat = (listingId: string) => {
-    const conversationId = ensureConversation(listingId);
-    router.push(conversationHref(conversationId));
+  const openChat = async (listingId: string) => {
+    try {
+      const conversationId = await ensureConversation(listingId);
+      router.push(conversationHref(conversationId));
+    } catch {
+      // Provider já avisou o erro.
+    }
   };
 
   return (
@@ -174,7 +194,7 @@ const TripsClient = () => {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => openChat(listing.id)}
+                      onClick={() => void openChat(listing.id)}
                       className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"
                     >
                       <LuMessageSquare size={13} aria-hidden="true" />
@@ -182,7 +202,7 @@ const TripsClient = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => onCancelMeet(item.id)}
+                      onClick={() => void onCancelMeet(item.id)}
                       className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold text-coral-dark transition hover:bg-coral-soft"
                     >
                       <LuX size={13} aria-hidden="true" />
@@ -240,6 +260,7 @@ const TripsClient = () => {
             const service = SERVICE_META[serviceId];
             const ServiceIcon = service.icon;
             const unit = service.unit;
+            const isPast = end.getTime() < now;
 
             return (
               <article
@@ -264,7 +285,7 @@ const TripsClient = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-sage px-2.5 py-1 text-[11px] font-extrabold text-moss">
                         <LuCheck size={12} strokeWidth={3} aria-hidden="true" />
-                        Confirmada
+                        {isPast ? "Concluída" : "Confirmada"}
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-2.5 py-1 text-[11px] font-extrabold text-ink">
                         <ServiceIcon size={12} aria-hidden="true" />
@@ -322,7 +343,7 @@ const TripsClient = () => {
                       onFailover={() => failoverTrip(trip.id)}
                       onSaveReport={(notes) => saveTripReport(trip.id, notes)}
                       onCheckin={(input) => addTripCheckin(trip.id, input)}
-                      onOpenChat={() => openChat(listing.id)}
+                      onOpenChat={() => void openChat(listing.id)}
                     />
 
                     <div className="mt-auto pt-5">
@@ -351,7 +372,7 @@ const TripsClient = () => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => onConfirmCancel(trip.id)}
+                              onClick={() => void onConfirmCancel(trip.id)}
                               className="inline-flex h-10 items-center rounded-full bg-coral px-4 text-xs font-extrabold text-white transition hover:bg-coral-dark"
                             >
                               Sim, cancelar
@@ -359,6 +380,7 @@ const TripsClient = () => {
                           </div>
                         ) : (
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {isPast && (
                             <button
                               type="button"
                               onClick={() => setReviewListing(listing)}
@@ -367,12 +389,14 @@ const TripsClient = () => {
                               <LuStar size={13} aria-hidden="true" />
                               Avaliar
                             </button>
+                            )}
                             <Link
                               href={listingHref(listing.id)}
                               className="inline-flex h-10 items-center rounded-full border border-line px-4 text-xs font-extrabold text-ink transition hover:border-ink/30"
                             >
                               Ver espaço
                             </Link>
+                            {!isPast && (
                             <button
                               type="button"
                               onClick={() => setConfirming(trip.id)}
@@ -380,6 +404,7 @@ const TripsClient = () => {
                             >
                               Cancelar reserva
                             </button>
+                            )}
                           </div>
                         )}
                       </div>

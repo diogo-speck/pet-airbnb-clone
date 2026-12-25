@@ -150,7 +150,7 @@ const PetNavbar = () => {
             className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-bold text-ink shadow-sm transition hover:shadow-md"
           >
             <LuSearch size={16} strokeWidth={2.4} aria-hidden="true" />
-            <span className="hidden sm:inline">Farejar</span>
+            <span>Farejar</span>
           </button>
         </div>
 
@@ -174,7 +174,7 @@ const PetNavbar = () => {
           <button
             type="button"
             onClick={() => openAuth("login")}
-            className="hidden shrink-0 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-extrabold text-ink shadow-sm transition hover:shadow-md md:inline-flex"
+            className="inline-flex shrink-0 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-extrabold text-ink shadow-sm transition hover:shadow-md"
           >
             Entrar
           </button>

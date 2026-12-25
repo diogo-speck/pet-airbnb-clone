@@ -27,6 +27,7 @@ import {
 import {
   billableUnits,
   brl,
+  datesOverlap,
   defaultRange,
   expandDisabledDates,
   formatRangeShort,
@@ -55,6 +56,9 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
   const [petId, setPetId] = useState<string>(petProfiles[0]?.id ?? "");
   const [payment, setPayment] = useState<"pix" | "cartao">("pix");
   const [careNotes, setCareNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  // Pets carregam assíncronos: sem sincronizar, a reserva saía sem pet.
+  const effectivePetId = petId || petProfiles[0]?.id || "";
 
   const disabledDates = useMemo(
     () => expandDisabledDates(blocks, listing.id),
@@ -70,12 +74,22 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
   const totals = stayTotal(price, units);
   const unitWord = (count: number) => `${count} ${count === 1 ? unit : `${unit}s`}`;
 
-  const onReserve = () => {
-    if (!valid || !start || !end) {
+  const onReserve = async () => {
+    if (!valid || !start || !end || saving) {
       return;
     }
-
-    addTrip({
+    const overlaps = blocks.some(
+      (block) =>
+        block.listingId === listing.id &&
+        datesOverlap(start, end, block.startDate, block.endDate),
+    );
+    if (overlaps) {
+      toast.error("Essas datas já estão ocupadas neste espaço. Escolha outro período.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await addTrip({
       listingId: listing.id,
       startDate: start.toISOString(),
       endDate: end.toISOString(),
@@ -84,12 +98,16 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
       nights: units,
       service,
       payment,
-      petIds: petId ? [petId] : undefined,
-      careNotes: careNotes.trim() || undefined,
-    });
-
-    toast.success("Reserva confirmada. Seu pet vai amar!");
-    router.push("/reservas");
+        petIds: effectivePetId ? [effectivePetId] : undefined,
+        careNotes: careNotes.trim() || undefined,
+      });
+      toast.success("Reserva confirmada. Seu pet vai amar!");
+      router.push("/reservas");
+    } catch {
+      // O provider já avisou o erro; fica na tela para tentar de novo.
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -354,11 +372,11 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
 
         <button
           type="button"
-          onClick={onReserve}
-          disabled={!valid}
+          onClick={() => void onReserve()}
+          disabled={!valid || saving}
           className="mt-4 inline-flex h-13 w-full items-center justify-center rounded-2xl bg-coral px-5 text-sm font-extrabold text-white transition hover:bg-coral-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {BOOK_LABEL[service]}
+          {saving ? "Confirmando..." : BOOK_LABEL[service]}
         </button>
 
         <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-[11px] leading-relaxed text-muted">

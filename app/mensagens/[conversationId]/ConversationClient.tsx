@@ -50,6 +50,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
     toggleBlockConversation,
   } = useDemo();
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   const conversation = conversations.find((item) => item.id === conversationId);
@@ -105,33 +106,43 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
   const avatar = listing?.host.avatar ?? null;
   const blocked = Boolean(conversation.blocked);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const text = draft.trim();
 
-    if (!text || blocked) {
+    if (!text || blocked || sending) {
       return;
     }
-
-    sendMessage(conversation.id, text);
+    setSending(true);
     setDraft("");
+    try {
+      await sendMessage(conversation.id, text);
+    } catch {
+      setDraft(text);
+    } finally {
+      setSending(false);
+    }
   };
 
+  // Resposta rápida só preenche: a pessoa revisa antes de enviar.
   const sendQuick = (text: string) => {
     if (blocked) {
       return;
     }
-
-    sendMessage(conversation.id, text);
+    setDraft(text);
   };
 
-  const onToggleBlock = () => {
-    toggleBlockConversation(conversation.id);
-    toast.success(
-      blocked
-        ? "Anfitrião desbloqueado. Você pode conversar de novo."
-        : "Anfitrião bloqueado. Ele não pode mais enviar mensagens.",
-    );
+  const onToggleBlock = async () => {
+    try {
+      await toggleBlockConversation(conversation.id);
+      toast.success(
+        blocked
+          ? "Anfitrião desbloqueado. Você pode conversar de novo."
+          : "Anfitrião bloqueado. Ele não pode mais enviar mensagens.",
+      );
+    } catch {
+      // Provider já avisou o erro.
+    }
   };
 
   return (
@@ -167,7 +178,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={onToggleBlock}
+              onClick={() => void onToggleBlock()}
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-extrabold text-ink transition hover:border-ink/30"
             >
               <LuBan size={13} aria-hidden="true" />
@@ -176,7 +187,9 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
             <button
               type="button"
               onClick={() =>
-                toast.success("Denúncia registrada. Nosso time de apoio vai revisar.")
+                toast(
+                  "A denúncia ainda não está disponível nesta versão. Se algo estiver errado, bloqueie o anfitrião por aqui.",
+                )
               }
               className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold text-coral-dark transition hover:bg-coral-soft"
             >
@@ -244,7 +257,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
               ))}
             </div>
 
-            <form onSubmit={submit} className="flex items-end gap-2">
+            <form onSubmit={(event) => void submit(event)} className="flex items-end gap-2">
               <label htmlFor="message-input" className="sr-only">
                 Escreva uma mensagem
               </label>
@@ -265,7 +278,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
               />
               <button
                 type="submit"
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || sending}
                 className="inline-flex h-[52px] shrink-0 items-center gap-2 rounded-2xl bg-coral px-5 text-sm font-extrabold text-white transition hover:bg-coral-dark disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <LuSend size={16} aria-hidden="true" />

@@ -12,6 +12,7 @@ import {
   type RecoveryTokens,
 } from "@/lib/supabase-account";
 import { useDemo } from "../components/pet/DemoProvider";
+import PasteRecoveryLink from "../components/pet/PasteRecoveryLink";
 
 const inputClass =
   "w-full rounded-xl border-2 border-line bg-white px-4 py-3 text-sm font-semibold text-ink outline-none transition placeholder:font-normal placeholder:text-muted/70 focus:border-coral";
@@ -119,10 +120,19 @@ export default function ResetPasswordClient() {
             >
               {linkError}
             </p>
+            <div className="mt-6">
+              <PasteRecoveryLink
+                onTokens={(pasted) => {
+                  setTokens(pasted);
+                  setLinkError(null);
+                  setError("");
+                }}
+              />
+            </div>
             <button
               type="button"
               onClick={() => openAuth("login")}
-              className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+              className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
             >
               Pedir novo link
             </button>

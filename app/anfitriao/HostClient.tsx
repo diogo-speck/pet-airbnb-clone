@@ -20,7 +20,12 @@ import {
   type HostReservation,
 } from "@/app/components/pet/DemoProvider";
 import { listingHref, SERVICE_META, type PetListing } from "@/app/components/pet/data";
-import { brl, formatRangeLong, parseDateValue } from "@/app/components/pet/format";
+import {
+  brl,
+  formatRangeLong,
+  parseDateValue,
+  priceLabel,
+} from "@/app/components/pet/format";
 import { AvatarPhoto, SafePhoto } from "@/app/components/pet/Photo";
 import { useAuthModal, useHostModal } from "@/app/hooks/usePetUI";
 import useScrollToTop from "@/app/hooks/useScrollToTop";
@@ -217,8 +222,7 @@ const HostClient = () => {
                       <p className="mt-1 text-sm text-muted">
                         {SERVICE_META[listing.service].label} ·{" "}
                         {listing.neighborhood}, {listing.city} ·{" "}
-                        {brl(listing.price)}
-                        {listing.priceUnit}
+                        {priceLabel(listing.price, listing.priceUnit)}
                       </p>
                       {futureCount > 0 && (
                         <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-coral-dark">

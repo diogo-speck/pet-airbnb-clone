@@ -862,6 +862,53 @@ export function parseRecoveryUrl(url: string): {
 }
 
 /**
+ * Lê um link de recuperação colado pela pessoa no app (alternativa sem
+ * deep link nativo e sem página web pública, escolhida em 25/12/2026):
+ * ela toca no link do e-mail, copia o endereço da página que abrir
+ * (mesmo se der erro/localhost) e cola aqui. Aceita a URL completa com
+ * fragmento ou query, só o fragmento (#access_token=...), só os
+ * parâmetros (access_token=...) e espaços/quebras de linha ao redor ou
+ * no meio (cópia que quebrou a linha). Nunca guarda nem exibe os
+ * tokens: devolve só o resultado para a tela de nova senha.
+ */
+export function parsePastedRecoveryLink(input: string): {
+  tokens: RecoveryTokens | null;
+  error: string | null;
+} {
+  const cleaned = (input ?? "").replace(/\s+/g, "").replace(/^["']|["']$/g, "");
+  if (!cleaned) {
+    return {
+      tokens: null,
+      error:
+        "Cole o link de recuperação primeiro: abra o e-mail, toque no link e copie o endereço completo da página que abrir.",
+    };
+  }
+
+  // Se colaram texto junto, aproveita a parte que parece o link.
+  const urlMatch = cleaned.match(
+    /(?:https?:\/\/|app\.hospedapet\.demo:\/\/)[^\s"']+/i,
+  );
+  let candidate = urlMatch ? urlMatch[0] : cleaned;
+  if (candidate.startsWith("#")) {
+    candidate = `https://localhost/redefinir-senha${candidate}`;
+  } else if (/^(?:access_token|refresh_token|error|error_code)=/.test(candidate)) {
+    candidate = `https://localhost/redefinir-senha#${candidate}`;
+  } else if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) {
+    candidate = `https://${candidate}`;
+  }
+
+  const { tokens, error } = parseRecoveryUrl(candidate);
+  if (tokens || error) {
+    return { tokens, error };
+  }
+  return {
+    tokens: null,
+    error:
+      "Não achei os dados de recuperação nesse link. Toque no link do e-mail e copie o endereço completo da página que abrir, incluindo a parte depois do #.",
+  };
+}
+
+/**
  * Troca a senha usando o token de recuperação do link e já deixa a
  * sessão salva (a pessoa entra direto com a senha nova).
  */

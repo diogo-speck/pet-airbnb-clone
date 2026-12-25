@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { filterListings, PET_LISTINGS } from "@/app/components/pet/data";
 import {
+  parsePastedRecoveryLink,
   parseRecoveryUrl,
   passwordRecoveryRedirect,
   translateDbError,
@@ -48,6 +49,61 @@ describe("parseRecoveryUrl", () => {
       "https://exemplo.com/redefinir-senha#access_token=aaa&refresh_token=bbb&type=signup",
     );
     expect(tokens).toBeNull();
+  });
+});
+
+describe("parsePastedRecoveryLink (colar link no app, sem deep link)", () => {
+  it("aceita a URL completa copiada da página que abriu (localhost)", () => {
+    const { tokens, error } = parsePastedRecoveryLink(
+      "https://localhost/redefinir-senha#access_token=aaa&refresh_token=bbb&type=recovery",
+    );
+    expect(error).toBeNull();
+    expect(tokens).toEqual({ accessToken: "aaa", refreshToken: "bbb" });
+  });
+
+  it("aceita só o fragmento e só os parâmetros", () => {
+    expect(
+      parsePastedRecoveryLink("#access_token=aaa&refresh_token=bbb&type=recovery")
+        .tokens,
+    ).toEqual({ accessToken: "aaa", refreshToken: "bbb" });
+    expect(
+      parsePastedRecoveryLink("access_token=aaa&refresh_token=bbb").tokens,
+    ).toEqual({ accessToken: "aaa", refreshToken: "bbb" });
+  });
+
+  it("aceita tokens na query e espaços/quebras ao redor e no meio", () => {
+    const { tokens } = parsePastedRecoveryLink(
+      "  \nhttps://localhost/redefinir-senha?access_token=aaa&\nrefresh_token=bbb&type=recovery  ",
+    );
+    expect(tokens).toEqual({ accessToken: "aaa", refreshToken: "bbb" });
+  });
+
+  it("link expirado vira erro pt-BR, sem token", () => {
+    const { tokens, error } = parsePastedRecoveryLink(
+      "https://localhost/redefinir-senha#error=access_denied&error_code=otp_expired",
+    );
+    expect(tokens).toBeNull();
+    expect(error).toContain("expirou");
+  });
+
+  it("lixo e vazio viram erro pt-BR claro, sem inventar sessão", () => {
+    expect(parsePastedRecoveryLink("").tokens).toBeNull();
+    expect(parsePastedRecoveryLink("").error).toContain("Cole o link");
+    expect(parsePastedRecoveryLink("   \n ").error).toContain("Cole o link");
+    const lixo = parsePastedRecoveryLink("não é um link de recuperação");
+    expect(lixo.tokens).toBeNull();
+    expect(lixo.error).toContain("Não achei");
+    expect(
+      parsePastedRecoveryLink("https://localhost/redefinir-senha").error,
+    ).toContain("Não achei");
+  });
+
+  it("token de outro tipo colado não é aceito como recuperação", () => {
+    const { tokens, error } = parsePastedRecoveryLink(
+      "#access_token=aaa&refresh_token=bbb&type=signup",
+    );
+    expect(tokens).toBeNull();
+    expect(error).toContain("Não achei");
   });
 });
 

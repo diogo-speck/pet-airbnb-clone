@@ -18,6 +18,17 @@ const brlFormatter = new Intl.NumberFormat("pt-BR", {
 
 export const brl = (value: number) => brlFormatter.format(value);
 
+/**
+ * Price with its unit, e.g. "R$ 100 passeio" (space only, no slash —
+ * Diogo's call, 25/12/2026). The unit may arrive with a leading slash
+ * from older rows ("/noite"); normalize it so the label never renders
+ * glued ("R$ 100passeio").
+ */
+export function priceLabel(value: number, unit: string) {
+  const cleanUnit = unit.trim().replace(/^\/+\s*/, "");
+  return cleanUnit ? `${brl(value)} ${cleanUnit}` : brl(value);
+}
+
 /** Service fee shown in the demo checkout. */
 export const SERVICE_FEE_RATE = 0.1;
 

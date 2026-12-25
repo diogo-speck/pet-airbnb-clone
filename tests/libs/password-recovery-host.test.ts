@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { filterListings, PET_LISTINGS } from "@/app/components/pet/data";
 import {
+  isNativeApp,
   parseRecoveryUrl,
+  passwordRecoveryRedirect,
   RECOVERY_DEEP_LINK,
   translateDbError,
 } from "@/lib/supabase-account";
@@ -48,6 +50,18 @@ describe("parseRecoveryUrl", () => {
       "https://exemplo.com/redefinir-senha#access_token=aaa&refresh_token=bbb&type=signup",
     );
     expect(tokens).toBeNull();
+  });
+});
+
+describe("redirect da recuperação no APK", () => {
+  it("origem localhost (servidor local do Capacitor) é app nativo", () => {
+    // jsdom roda em http://localhost:3000 por padrão, como o WebView
+    // do APK (https://localhost). Sem isso o e-mail voltava para
+    // https://localhost/redefinir-senha, página que não carrega no
+    // navegador do celular.
+    expect(window.location.hostname).toBe("localhost");
+    expect(isNativeApp()).toBe(true);
+    expect(passwordRecoveryRedirect()).toBe(RECOVERY_DEEP_LINK);
   });
 });
 

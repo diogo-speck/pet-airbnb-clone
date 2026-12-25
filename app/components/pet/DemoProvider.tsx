@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 
 import type {
@@ -456,6 +457,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [state, setState] = useState<DemoState>(EMPTY_STATE);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
@@ -801,12 +803,13 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const { tokens, error } = parseRecoveryUrl(url);
       if (!tokens && !error) return;
       const hash = url.includes("#") ? url.slice(url.indexOf("#")) : "";
-      if (!window.location.pathname.startsWith("/redefinir-senha")) {
-        // Navegação completa de propósito: os tokens viajam no fragmento
-        // e a exportação estática serve a página direto.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign(`/redefinir-senha/${hash}`);
-      }
+      // Navegação suave (router), nunca location.assign: no APK o
+      // servidor local do Capacitor (html5mode) responde qualquer
+      // caminho sem extensão com o index.html da RAIZ, então uma
+      // navegação completa para /redefinir-senha/ carregava a home
+      // (ou a tela de erro do WebView), nunca a tela de nova senha.
+      // Pelo router, a página exportada é buscada pelo payload RSC.
+      router.push(`/redefinir-senha/${hash}`);
     };
 
     let listener: { remove: () => void } | undefined;
@@ -821,7 +824,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => undefined);
     return () => listener?.remove();
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     // Carrega o estado da conta após montar.

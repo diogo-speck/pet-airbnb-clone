@@ -776,14 +776,27 @@ export function listingToRow(userId: string, listing: PetListing): Row {
 /** Deep link do APK: o e-mail de recuperação abre o app neste scheme. */
 export const RECOVERY_DEEP_LINK = "app.hospedapet.demo://redefinir-senha";
 
-function isNativeApp(): boolean {
+export function isNativeApp(): boolean {
   try {
     const capacitor = (
       window as unknown as {
-        Capacitor?: { isNativePlatform?: () => boolean };
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: Record<string, unknown>;
+        };
+        androidBridge?: unknown;
       }
     ).Capacitor;
-    return Boolean(capacitor?.isNativePlatform?.());
+    if (capacitor?.isNativePlatform?.()) return true;
+    // Rede de segurança: dentro do APK a origem é https://localhost
+    // (servidor local do Capacitor). Se a detecção acima falhar, o
+    // redirect do e-mail iria para https://localhost/redefinir-senha,
+    // que no navegador do celular é uma página que não carrega
+    // ("This page couldn't load"). Localhost aqui = app nativo.
+    if (window.location.hostname === "localhost") return true;
+    return Boolean(
+      (window as unknown as { androidBridge?: unknown }).androidBridge,
+    );
   } catch {
     return false;
   }

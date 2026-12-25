@@ -32,23 +32,30 @@ export default function ResetPasswordClient() {
   const parsedOnce = useRef(false);
 
   useEffect(() => {
-    if (parsedOnce.current) return;
-    parsedOnce.current = true;
-    const { tokens: found, error: urlError } = parseRecoveryUrl(
-      window.location.href,
-    );
-    // Tokens não ficam na URL (histórico/compartilhamento): limpa já.
-    if (window.location.hash || window.location.search) {
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-    setTokens(found);
-    setLinkError(
-      urlError ??
-        (found
-          ? null
-          : "Este link de recuperação não é válido. Peça um novo e-mail em Esqueci minha senha."),
-    );
-    setChecked(true);
+    const parse = () => {
+      const { tokens: found, error: urlError } = parseRecoveryUrl(
+        window.location.href,
+      );
+      if (!found && !urlError && parsedOnce.current) return;
+      parsedOnce.current = true;
+      // Tokens não ficam na URL (histórico/compartilhamento): limpa já.
+      if (window.location.hash || window.location.search) {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      setTokens(found);
+      setLinkError(
+        urlError ??
+          (found
+            ? null
+            : "Este link de recuperação não é válido. Peça um novo e-mail em Esqueci minha senha."),
+      );
+      setChecked(true);
+    };
+    parse();
+    // No APK o link do e-mail pode chegar com esta tela já aberta
+    // (navegação suave troca só o fragmento): relê quando ele muda.
+    window.addEventListener("hashchange", parse);
+    return () => window.removeEventListener("hashchange", parse);
   }, []);
 
   const submit = async (event: React.FormEvent) => {

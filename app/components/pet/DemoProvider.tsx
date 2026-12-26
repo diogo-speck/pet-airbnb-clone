@@ -47,6 +47,7 @@ import {
 
 import type { DateBlock, PetListing } from "./data";
 import { datesOverlap } from "./format";
+import { refundQuote } from "@/lib/payments";
 
 export type {
   ChatMessage,
@@ -102,6 +103,15 @@ interface DemoContextValue {
   toggleFavorite: (listingId: string) => Promise<boolean>;
   addTrip: (trip: Omit<StoredTrip, "id" | "createdAt">) => Promise<StoredTrip>;
   cancelTrip: (tripId: string) => Promise<void>;
+  /** Confirmação simulada/sandbox; produção confirma pelo provedor. */
+  payTripSimulated: (tripId: string) => Promise<void>;
+  reportConversation: (input: {
+    conversationId: string;
+    listingId?: string;
+    reason: string;
+    details?: string;
+  }) => Promise<void>;
+  deleteMyData: () => Promise<void>;
   failoverTrip: (tripId: string) => Promise<void>;
   saveTripReport: (tripId: string, reportNotes: string) => Promise<void>;
   addTripCheckin: (
@@ -261,12 +271,35 @@ async function supabaseApi<T>(path: string, init?: RequestInit): Promise<T> {
     return { trip: await account.addTrip(session, body) } as T;
   }
   if (resource === "trips" && method === "DELETE") {
+    const trip = runtime.state.trips.find((t) => t.id === id);
+    if (trip?.paymentStatus === "pago") {
+      const refund = refundQuote(trip.totalPrice * 100, trip.startDate);
+      await account.cancelPaidTrip(session, id, refund.refundCents);
+      return {
+        trip: {
+          ...trip,
+          status: "cancelada",
+          paymentStatus:
+            refund.refundRate >= 1
+              ? "reembolsado"
+              : refund.refundRate > 0
+                ? "parcialmente_reembolsado"
+                : trip.paymentStatus,
+        },
+      } as T;
+    }
     await account.cancelTrip(session, id);
     return {} as T;
   }
   if (resource === "trips" && method === "PATCH") {
     const trip = runtime.state.trips.find((t) => t.id === id);
     if (!trip) throw new Error("Reserva não encontrada.");
+    if (body.action === "pay-simulated") {
+      await account.confirmSimulatedPayment(session, id);
+      return {
+        trip: { ...trip, status: "confirmada", paymentStatus: "pago" },
+      } as T;
+    }
     if (body.action === "failover") {
       if (!trip.backupListingId) throw new Error("Sem Plano B nesta reserva.");
       return {
@@ -358,6 +391,14 @@ async function supabaseApi<T>(path: string, init?: RequestInit): Promise<T> {
       },
     } as T;
   }
+  if (resource === "reports") {
+    await account.reportConversation(session, body);
+    return {} as T;
+  }
+  if (resource === "account" && method === "DELETE") {
+    await account.deleteMyData(session);
+    return {} as T;
+  }
   throw new Error("Ação não disponível nesta versão.");
 }
 
@@ -384,6 +425,11 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     if (resource === "trips") {
       const seg = path.split("/").filter(Boolean);
       const current = runtime.state.trips.find((t) => t.id === seg[2]);
+      if (current && body.action === "pay-simulated") {
+        return {
+          trip: { ...current, status: "confirmada", paymentStatus: "pago" },
+        } as T;
+      }
       if (current && body.action === "failover" && current.backupListingId) {
         return {
           trip: { ...current, listingId: current.backupListingId, failoverAt: new Date().toISOString() },
@@ -931,14 +977,41 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const cancelTrip = useCallback(
     async (tripId: string) => {
       const removed = state.trips.find((trip) => trip.id === tripId);
-      setState((previous) => ({
-        ...previous,
-        trips: previous.trips.filter((trip) => trip.id !== tripId),
-      }));
+      const wasPaid = removed?.paymentStatus === "pago";
+      if (!wasPaid) {
+        setState((previous) => ({
+          ...previous,
+          trips: previous.trips.filter((trip) => trip.id !== tripId),
+        }));
+      }
       try {
-        await api(`/api/trips/${tripId}`, { method: "DELETE" });
+        const data = await api<{ trip?: StoredTrip }>(`/api/trips/${tripId}`, {
+          method: "DELETE",
+        });
+        if (wasPaid) {
+          const refund = removed
+            ? refundQuote(removed.totalPrice * 100, removed.startDate)
+            : null;
+          setState((previous) => ({
+            ...previous,
+            trips: previous.trips.map((trip) =>
+              trip.id === tripId
+                ? (data.trip ?? {
+                    ...trip,
+                    status: "cancelada" as const,
+                    paymentStatus:
+                      refund && refund.refundRate >= 1
+                        ? ("reembolsado" as const)
+                        : refund && refund.refundRate > 0
+                          ? ("parcialmente_reembolsado" as const)
+                          : trip.paymentStatus,
+                  })
+                : trip,
+            ),
+          }));
+        }
       } catch (error) {
-        if (removed) {
+        if (removed && !wasPaid) {
           setState((previous) => ({
             ...previous,
             trips: [removed, ...previous.trips],
@@ -950,6 +1023,62 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     },
     [state.trips],
   );
+
+  const payTripSimulated = useCallback(async (tripId: string) => {
+    try {
+      const data = await api<{ trip: StoredTrip }>(`/api/trips/${tripId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ action: "pay-simulated" }),
+      });
+      setState((previous) => ({
+        ...previous,
+        trips: previous.trips.map((trip) =>
+          trip.id === tripId
+            ? (data.trip ?? {
+                ...trip,
+                status: "confirmada" as const,
+                paymentStatus: "pago" as const,
+              })
+            : trip,
+        ),
+      }));
+    } catch (error) {
+      toast.error((error as Error).message);
+      throw error;
+    }
+  }, []);
+
+  const reportConversation = useCallback(
+    async (input: {
+      conversationId: string;
+      listingId?: string;
+      reason: string;
+      details?: string;
+    }) => {
+      try {
+        await api("/api/reports", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+      } catch (error) {
+        toast.error((error as Error).message);
+        throw error;
+      }
+    },
+    [],
+  );
+
+  const deleteMyData = useCallback(async () => {
+    if (runtime.mode === "supabase" && runtime.session) {
+      await account.deleteMyData(runtime.session);
+      await supabaseSignOut(runtime.session);
+      runtime.session = null;
+    }
+    saveLocal(null);
+    setState(EMPTY_STATE);
+    setUser(null);
+    await refresh();
+  }, [refresh]);
 
   const failoverTrip = useCallback(
     async (tripId: string) => {
@@ -1649,6 +1778,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       toggleFavorite,
       addTrip,
       cancelTrip,
+      payTripSimulated,
+      reportConversation,
+      deleteMyData,
       failoverTrip,
       saveTripReport,
       addTripCheckin,
@@ -1693,6 +1825,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       toggleFavorite,
       addTrip,
       cancelTrip,
+      payTripSimulated,
+      reportConversation,
+      deleteMyData,
       failoverTrip,
       saveTripReport,
       addTripCheckin,

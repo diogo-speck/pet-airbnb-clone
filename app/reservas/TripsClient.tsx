@@ -72,7 +72,7 @@ const TripsClient = () => {
     try {
       await cancelTrip(tripId);
       setConfirming(null);
-      toast.success("Reserva cancelada. As datas ficaram livres de novo.");
+      toast.success("Reserva cancelada. As datas ficaram livres e o reembolso, quando houver, segue a política de cancelamento.");
     } catch {
       // Provider já avisou o erro.
     }
@@ -285,7 +285,15 @@ const TripsClient = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-sage px-2.5 py-1 text-[11px] font-extrabold text-moss">
                         <LuCheck size={12} strokeWidth={3} aria-hidden="true" />
-                        {isPast ? "Concluída" : "Confirmada"}
+                        {trip.status === "aguardando_pagamento"
+                          ? "Aguardando pagamento"
+                          : trip.status === "cancelada"
+                            ? "Cancelada"
+                            : trip.status === "expirada"
+                              ? "Expirada"
+                              : isPast
+                                ? "Concluída"
+                                : "Confirmada"}
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-2.5 py-1 text-[11px] font-extrabold text-ink">
                         <ServiceIcon size={12} aria-hidden="true" />
@@ -389,6 +397,14 @@ const TripsClient = () => {
                               <LuStar size={13} aria-hidden="true" />
                               Avaliar
                             </button>
+                            )}
+                            {trip.status === "aguardando_pagamento" && (
+                              <Link
+                                href={`/pagamento?reserva=${encodeURIComponent(trip.id)}`}
+                                className="inline-flex h-10 items-center rounded-full bg-coral px-4 text-xs font-extrabold text-white transition hover:bg-coral-dark"
+                              >
+                                Pagar agora
+                              </Link>
                             )}
                             <Link
                               href={listingHref(listing.id)}

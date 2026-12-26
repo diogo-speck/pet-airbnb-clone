@@ -111,6 +111,16 @@ const PetFooter = () => {
                 </Link>
               </li>
               <li>
+                <Link href="/termos" className={linkClass}>
+                  Termos de Uso
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacidade" className={linkClass}>
+                  Privacidade e LGPD
+                </Link>
+              </li>
+              <li>
                 <Link href="/seguranca" className={linkClass}>
                   Segurança e garantia
                 </Link>
@@ -140,7 +150,7 @@ const PetFooter = () => {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-cream/10 pt-6 text-xs text-cream/50 sm:flex-row sm:items-center sm:justify-between">
           <p>© 2026 HospedaPet. Projeto demonstrativo.</p>
-          <p>Reservas, pagamentos e avaliações são simulados nesta versão.</p>
+          <p>Pagamento em modo simulado (sandbox) até o provedor ser configurado.</p>
         </div>
       </div>
     </footer>

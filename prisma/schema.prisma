@@ -144,10 +144,64 @@ model Reservation {
   shareToken      String?  @unique
   reportNotes     String?
   checkins        String?
+  status          String   @default("confirmada")
+  paymentStatus   String   @default("pago")
+  paymentExpiresAt DateTime?
   createdAt       DateTime @default(now())
 
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing  Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  payments Payment[]
+}
+
+model Payment {
+  id               String    @id @default(cuid())
+  reservationId    String
+  payerId          String
+  hostId           String
+  provider         String    @default("simulado")
+  providerChargeId String?
+  method           String
+  status           String    @default("pendente")
+  subtotalCents    Int
+  platformFeeCents Int
+  hostPayoutCents  Int
+  totalCents       Int
+  refundedCents    Int       @default(0)
+  idempotencyKey   String    @unique
+  expiresAt        DateTime?
+  paidAt           DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now())
+
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@index([reservationId])
+  @@index([payerId])
+  @@index([hostId])
+}
+
+model PaymentEvent {
+  id               String   @id @default(cuid())
+  provider         String
+  eventId          String
+  providerChargeId String?
+  status           String?
+  createdAt        DateTime @default(now())
+
+  @@unique([provider, eventId])
+}
+
+model Report {
+  id             String   @id @default(cuid())
+  reporterId     String
+  conversationId String?
+  listingId      String?
+  reportedUserId String?
+  reason         String
+  details        String?
+  status         String   @default("aberta")
+  createdAt      DateTime @default(now())
 }
 
 model Favorite {

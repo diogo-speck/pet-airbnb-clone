@@ -99,7 +99,7 @@ describe("RootLayout", () => {
     expect(metadata.description).toContain("Encontre anfitriões verificados");
     // Ícone da pata (favicon/PWA) e manifesto instalável
     expect(metadata.manifest).toBe("/manifest.webmanifest");
-    expect(JSON.stringify(metadata.icons)).toContain("/icons/icon-512.png");
+    expect(JSON.stringify(metadata.icons)).toContain("/icons/icon.svg");
   });
 });
 

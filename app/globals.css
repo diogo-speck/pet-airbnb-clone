@@ -370,3 +370,163 @@ body {
     animation-iteration-count: 1 !important;
   }
 }
+
+/*
+ * Alto contraste (modo escuro) — ligado/desligado em Perfil ->
+ * Configurações, persistido no aparelho; sem escolha guardada segue
+ * o sistema. A identidade fica: coral da marca, pata creme, verde
+ * musgo — só as superfícies escurecem e o texto clareia, com
+ * contraste calculado acima do WCAG AA (ver docs).
+ */
+html[data-theme="contraste"] {
+  --color-cream: #0c1410;
+  --color-ink: #f7f3ea;
+  --color-coral: #c9472f;
+  --color-coral-dark: #ffb09d;
+  --color-coral-soft: #40241b;
+  --color-sand: #1e2b24;
+  --color-sage: #1c3327;
+  --color-moss: #93d6b0;
+  --color-moss-dark: #a8e0c2;
+  --color-sun: #ffd166;
+  --color-line: #4a5d52;
+  --color-muted: #c9c2b4;
+  color-scheme: dark;
+}
+
+html[data-theme="contraste"] body {
+  background-color: #0c1410;
+  color: #f7f3ea;
+}
+
+html[data-theme="contraste"] ::selection {
+  background: #ffd166;
+  color: #22302a;
+}
+
+html[data-theme="contraste"] :focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+
+/* Superfícies que no claro são brancas */
+html[data-theme="contraste"] .bg-white {
+  background-color: #16211b;
+}
+html[data-theme="contraste"] .bg-white\/65,
+html[data-theme="contraste"] .bg-white\/70,
+html[data-theme="contraste"] .bg-white\/75,
+html[data-theme="contraste"] .bg-white\/80,
+html[data-theme="contraste"] .bg-white\/90,
+html[data-theme="contraste"] .bg-white\/95 {
+  background-color: rgba(18, 28, 22, 0.94);
+}
+
+/* Coral como texto precisa clarear; como fundo mantém o da marca
+   (branco sobre ele já passa em AA) */
+html[data-theme="contraste"] .text-coral {
+  color: #ffa08a;
+}
+html[data-theme="contraste"] .border-coral {
+  border-color: #ff8a70;
+}
+html[data-theme="contraste"] .hover\:bg-coral-dark:hover {
+  background-color: #ad3a25;
+}
+
+/* Blocos escuros da marca continuam escuros, com texto creme */
+html[data-theme="contraste"] .bg-ink {
+  --color-cream: #fbf7f0;
+  background-color: #050807;
+}
+html[data-theme="contraste"] .bg-ink\/45 {
+  background-color: rgba(0, 0, 0, 0.68);
+}
+html[data-theme="contraste"] .bg-ink\/70 {
+  background-color: rgba(0, 0, 0, 0.72);
+}
+html[data-theme="contraste"] .bg-moss {
+  --color-cream: #fbf7f0;
+  background-color: #2f5d46;
+}
+html[data-theme="contraste"] .bg-sun {
+  --color-ink: #22302a;
+}
+
+/* Neutros do Tailwind usados em telas legadas */
+html[data-theme="contraste"] .text-neutral-800,
+html[data-theme="contraste"] .text-neutral-600,
+html[data-theme="contraste"] .text-gray-600 {
+  color: #e8e2d4;
+}
+html[data-theme="contraste"] .text-neutral-500,
+html[data-theme="contraste"] .text-neutral-400,
+html[data-theme="contraste"] .text-zinc-400 {
+  color: #c9c2b4;
+}
+html[data-theme="contraste"] .bg-neutral-100,
+html[data-theme="contraste"] .bg-neutral-200 {
+  background-color: #1e2b24;
+}
+html[data-theme="contraste"] .border-neutral-200,
+html[data-theme="contraste"] .border-neutral-300,
+html[data-theme="contraste"] .border-neutral-400,
+html[data-theme="contraste"] .border-neutral-500 {
+  border-color: #4a5d52;
+}
+
+/* Formulários */
+html[data-theme="contraste"] input,
+html[data-theme="contraste"] select,
+html[data-theme="contraste"] textarea {
+  background-color: #101a15;
+  color: #f7f3ea;
+  border-color: #4a5d52;
+}
+html[data-theme="contraste"] input::placeholder,
+html[data-theme="contraste"] textarea::placeholder {
+  color: #a89f8d;
+  opacity: 1;
+}
+
+/* Calendário */
+html[data-theme="contraste"] .pet-calendar .rdrCalendarWrapper,
+html[data-theme="contraste"] .pet-calendar .rdrMonthName,
+html[data-theme="contraste"] .pet-calendar .rdrDayNumber span {
+  color: #f7f3ea;
+}
+html[data-theme="contraste"] .pet-calendar .rdrWeekDay {
+  color: #c9c2b4;
+}
+html[data-theme="contraste"] .pet-calendar .rdrNextPrevButton {
+  background: #1e2b24;
+}
+html[data-theme="contraste"] .pet-calendar .rdrPprevButton i {
+  border-color: transparent #f7f3ea transparent transparent;
+}
+html[data-theme="contraste"] .pet-calendar .rdrNextButton i {
+  border-color: transparent transparent transparent #f7f3ea;
+}
+html[data-theme="contraste"] .pet-calendar .rdrDayPassive .rdrDayNumber span,
+html[data-theme="contraste"] .pet-calendar .rdrDayDisabled .rdrDayNumber span {
+  color: #7d7666;
+}
+html[data-theme="contraste"] .pet-calendar .rdrDayDisabled {
+  background-color: #101a15;
+}
+html[data-theme="contraste"] .pet-calendar .rdrInRange {
+  background: #40241b !important;
+}
+
+/* Mapa: tiles escuros e controles legíveis */
+html[data-theme="contraste"] .leaflet-tile-pane {
+  filter: invert(90%) hue-rotate(180deg) saturate(0.65) brightness(0.92);
+}
+html[data-theme="contraste"] .leaflet-bar a,
+html[data-theme="contraste"] .leaflet-control-attribution {
+  background: #16211b;
+  color: #f7f3ea;
+}
+html[data-theme="contraste"] .map-art {
+  background-color: #1c3327;
+}

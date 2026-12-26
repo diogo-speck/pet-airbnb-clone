@@ -85,7 +85,10 @@ describe("RootLayout", () => {
     expect(tree.props.className).toContain("nunito-font");
     expect(tree.props.className).toContain("fraunces-font");
 
-    const body = tree.props.children as ReactElement<{ className: string }>;
+    const children = tree.props.children as unknown as ReactElement<{
+      className: string;
+    }>[];
+    const body = children.find((child) => child.type === "body")!;
     expect(body.props.className).toContain("bg-cream");
     expect(body.props.className).toContain("font-sans");
   });

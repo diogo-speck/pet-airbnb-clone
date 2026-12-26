@@ -5,6 +5,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAuthModal } from "@/app/hooks/usePetUI";
 import { useDemo } from "./DemoProvider";
+import {
+  readPreferences,
+  usePreferences,
+  type SwipeSensitivity,
+} from "./preferences";
 
 /**
  * Arrastar horizontalmente troca de aba na ordem da barra inferior,
@@ -21,6 +26,38 @@ const TABS = [
   { path: "/mensagens", label: "Mensagens" },
   { path: "/perfil", label: "Perfil" },
 ] as const;
+
+/**
+ * Decide se o gesto troca de aba. Antes: só distância longa (>= 72px
+ * em até 700ms, ângulo 1,6x) — o Diogo achou pouco sensível. Agora:
+ * distância menor OU um "flick" curto e rápido, com ângulo um pouco
+ * mais tolerante, sem virar rolagem vertical disfarçada.
+ */
+export const SWIPE_THRESHOLDS: Record<
+  SwipeSensitivity,
+  { distance: number; flickDistance: number; flickVelocity: number }
+> = {
+  normal: { distance: 48, flickDistance: 24, flickVelocity: 0.35 },
+  alta: { distance: 32, flickDistance: 16, flickVelocity: 0.25 },
+};
+
+export function decideSwipe(
+  dx: number,
+  dy: number,
+  durationMs: number,
+  sensitivity: SwipeSensitivity,
+): "left" | "right" | null {
+  if (durationMs > 600) return null;
+  if (Math.abs(dy) > 64) return null;
+  if (Math.abs(dx) < Math.abs(dy) * 1.4) return null;
+  const { distance, flickDistance, flickVelocity } =
+    SWIPE_THRESHOLDS[sensitivity];
+  const velocity = Math.abs(dx) / Math.max(durationMs, 1);
+  const longEnough = Math.abs(dx) >= distance;
+  const flick = Math.abs(dx) >= flickDistance && velocity >= flickVelocity;
+  if (!longEnough && !flick) return null;
+  return dx < 0 ? "left" : "right";
+}
 
 const IGNORE_SELECTOR =
   'a, button, input, textarea, select, [role="dialog"], [data-no-swipe], .leaflet-container';
@@ -46,11 +83,13 @@ export default function SwipeTabs({
   const router = useRouter();
   const openAuth = useAuthModal((state) => state.open);
   const { user } = useDemo();
+  const { preferences } = usePreferences();
   const loggedIn = Boolean(user && !user.isGuest);
   const [announcement, setAnnouncement] = useState("");
   const start = useRef<{ x: number; y: number; time: number } | null>(null);
   const [direction, setDirection] = useState<"left" | "right" | null>(null);
 
+  void preferences;
   const tabIndex = TABS.findIndex((tab) => tab.path === pathname);
 
   useEffect(() => {
@@ -62,6 +101,7 @@ export default function SwipeTabs({
 
   const onTouchStart = (event: React.TouchEvent) => {
     start.current = null;
+    if (!readPreferences().swipeEnabled) return;
     if (tabIndex < 0 || window.innerWidth >= 1024) return;
     if (event.touches.length !== 1) return;
     const target = event.target as HTMLElement;
@@ -78,14 +118,20 @@ export default function SwipeTabs({
     const touch = event.changedTouches[0];
     const dx = touch.clientX - origin.x;
     const dy = touch.clientY - origin.y;
-    if (Date.now() - origin.time > 700) return;
-    if (Math.abs(dx) < 72 || Math.abs(dy) > 56) return;
-    if (Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    const current = readPreferences();
+    if (!current.swipeEnabled) return;
+    const swipeDirection = decideSwipe(
+      dx,
+      dy,
+      Date.now() - origin.time,
+      current.swipeSensitivity,
+    );
+    if (!swipeDirection) return;
 
-    const nextIndex = dx < 0 ? tabIndex + 1 : tabIndex - 1;
+    const nextIndex = swipeDirection === "left" ? tabIndex + 1 : tabIndex - 1;
     if (nextIndex < 0 || nextIndex >= TABS.length) return;
     const next = TABS[nextIndex];
-    setDirection(dx < 0 ? "left" : "right");
+    setDirection(swipeDirection);
 
     if (next.path === "/perfil" && !loggedIn) {
       setAnnouncement("Entrar na sua conta");

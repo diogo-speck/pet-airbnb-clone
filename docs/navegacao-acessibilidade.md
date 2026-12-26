@@ -65,3 +65,30 @@ avançar, concluir. Guardado em `localStorage`
 interrompido. Reabre em Perfil → "Ver tutorial". Para forçar o
 reaparecimento num teste: apagar os dados do app ou remover a chave
 `hospedapet:tutorial-v1` do armazenamento local.
+
+## Ajuste 26/12/2026: swipe sensível, Configurações e alto contraste
+
+Pedido do Diogo após testar o v15 ("só o swipe mesmo, pode deixar ele
+mais sensível, se quiser até nas configurações habilitar isso, já pode
+até adicionar um modo alto contraste que funciona como dark mode").
+
+- **Swipe mais sensível**: antes exigia 72px em até 700ms (ângulo
+  1,6x). Agora, sensibilidade **alta** (padrão): 32px ou flick de
+  16px a ≥0,25px/ms; **normal**: 48px ou flick de 24px a
+  ≥0,35px/ms; ângulo 1,4x, desvio vertical máx. 64px, gesto até
+  600ms. Proteções mantidas (botões, links, campos, diálogos, mapa,
+  rolagem horizontal própria). Lógica pura `decideSwipe` testada.
+- **Configurações** (Perfil → Configurações, persistido no aparelho
+  em `hospedapet:preferencias-v1`): interruptor "Arrastar para trocar
+  de aba" (ligado por padrão; desligado, o gesto não troca),
+  sensibilidade Normal/Alta e interruptor "Alto contraste (modo
+  escuro)" liga/desliga.
+- **Alto contraste**: enquanto a pessoa nunca escolheu, segue o tema
+  do sistema; ao mexer no interruptor, a escolha fica guardada.
+  Script inline no `<head>` aplica antes da primeira pintura (sem
+  piscar). Cobre fundo, cards, header, barra inferior, folha,
+  tutorial, formulários, modais, toasts (já escuros), calendário e
+  mapa (tiles invertidos). Identidade mantida: coral, pata creme,
+  musgo. Contraste calculado: texto principal 16,9:1 (fundo) e
+  15,0:1 (card), secundário 9,4:1, coral texto 8,4:1, branco sobre
+  coral 4,7:1, foco amarelo 13,0:1 — acima do WCAG AA.

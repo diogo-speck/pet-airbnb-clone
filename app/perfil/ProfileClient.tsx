@@ -14,6 +14,7 @@ import {
 import { useDemo } from "@/app/components/pet/DemoProvider";
 import { priceLabel } from "@/app/components/pet/format";
 import { PhotoPicker, SafePhoto } from "@/app/components/pet/Photo";
+import Settings from "@/app/components/pet/Settings";
 import { useAuthModal, useHostModal, useTutorial } from "@/app/hooks/usePetUI";
 import useScrollToTop from "@/app/hooks/useScrollToTop";
 
@@ -290,6 +291,8 @@ const ProfileClient = () => {
           Ver tutorial
         </button>
       </section>
+
+      <Settings />
 
       <HostSummary />
 

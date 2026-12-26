@@ -13,6 +13,7 @@ import PetNavbar from "./components/pet/Navbar";
 import ListingSheet from "./components/pet/ListingSheet";
 import SwipeTabs from "./components/pet/SwipeTabs";
 import Tutorial from "./components/pet/Tutorial";
+import { THEME_BOOT_SCRIPT } from "./components/pet/preferences";
 import SearchModal from "./components/pet/SearchModal";
 import "./globals.css";
 
@@ -56,7 +57,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={`${nunito.variable} ${fraunces.variable}`}>
+    <html
+        lang="pt-BR"
+        suppressHydrationWarning
+        className={`${nunito.variable} ${fraunces.variable}`}
+      >
+        <head>
+          {/* Tema (alto contraste) aplicado antes da primeira pintura,
+              sem piscar claro -> escuro ao abrir. */}
+          <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        </head>
       <body className="min-h-screen bg-cream font-sans text-ink antialiased">
         <a
           href="#conteudo"

@@ -205,6 +205,15 @@ export function translateDbError(raw: string, status?: number): string {
   if (text.includes("espaco_nao_encontrado")) {
     return "Espaço não encontrado nesta conta.";
   }
+  if (text.includes("reserva_nao_encontrada")) {
+    return "Esta reserva não foi encontrada na sua conta. Atualize a página e tente de novo.";
+  }
+  if (text.includes("pagamento_nao_encontrado")) {
+    return "Não achamos o pagamento desta reserva, então ela não foi cancelada. Tente de novo; se continuar, fale com o suporte.";
+  }
+  if (text.includes("pagamento_real_sem_provedor")) {
+    return "Esta reserva tem pagamento real e o cancelamento com reembolso ainda depende do provedor configurado. Ela não foi cancelada.";
+  }
   if (text.includes("foreign key")) {
     return "Esse registro aponta para algo que não existe mais.";
   }

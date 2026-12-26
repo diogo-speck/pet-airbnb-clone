@@ -28,6 +28,9 @@ describe("translateDbError", () => {
     expect(translateDbError("new row violates row-level security policy", 403)).toContain("permissão");
     expect(translateDbError("duplicate key value violates unique constraint")).toContain("já estava salvo");
     expect(translateDbError("Failed to fetch")).toContain("Sem conexão");
+    expect(translateDbError("pagamento_nao_encontrado")).toContain("não foi cancelada");
+    expect(translateDbError("reserva_nao_encontrada")).toContain("não foi encontrada");
+    expect(translateDbError("pagamento_real_sem_provedor")).toContain("provedor");
     expect(translateDbError("boom internal")).not.toContain("boom");
   });
 });

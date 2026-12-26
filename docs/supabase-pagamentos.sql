@@ -136,17 +136,38 @@ set search_path = public
 as $$
 declare
   v_payment public."Payment"%rowtype;
+  v_reservation public."Reservation"%rowtype;
   v_refund integer;
 begin
+  select * into v_reservation
+  from public."Reservation"
+  where id = p_reservation_id
+    and "userId" = (auth.uid())::text;
+  if v_reservation.id is null then
+    raise exception 'reserva_nao_encontrada';
+  end if;
+  if v_reservation.status = 'cancelada' then
+    return jsonb_build_object('refundCents', 0, 'already', true);
+  end if;
   select p.* into v_payment
   from public."Payment" p
-  join public."Reservation" r on r.id = p."reservationId"
   where p."reservationId" = p_reservation_id
-    and r."userId" = (auth.uid())::text
   order by p."createdAt" desc
   limit 1;
-  if v_payment.id is null or v_payment.provider <> 'simulado' then
-    raise exception 'pagamento_nao_encontrado';
+  -- Reserva legada (anterior à fundação de pagamentos, ex. 24/12/2026):
+  -- nasceu confirmada/paga por padrão, sem linha em Payment e sem
+  -- cobrança real. Cancelar só muda o estado; não há o que reembolsar
+  -- num provedor. Sem isto ela ficava travada para sempre.
+  if v_payment.id is null then
+    update public."Reservation"
+      set status = 'cancelada', "paymentStatus" = 'reembolsado'
+      where id = p_reservation_id;
+    return jsonb_build_object(
+      'refundCents', greatest(0, p_refund_cents), 'legacy', true
+    );
+  end if;
+  if v_payment.provider <> 'simulado' then
+    raise exception 'pagamento_real_sem_provedor';
   end if;
   v_refund := greatest(0, least(p_refund_cents, v_payment."totalCents"));
   update public."Payment"
@@ -169,6 +190,11 @@ end;
 $$;
 revoke all on function public.cancel_paid_reservation(text, integer) from public, anon;
 grant execute on function public.cancel_paid_reservation(text, integer) to authenticated;
+
+-- 5b) Auto-reserva segue permitida por enquanto (Diogo usa para testar
+--     o próprio espaço; cancelar funciona com pagamento e, após a
+--     correção acima, também na reserva legada). Bloquear na criação
+--     é decisão de produção a tomar com ele antes do provedor real.
 
 -- 6) Datas bloqueadas: só reserva confirmada ou aguardando pagamento
 --    dentro do prazo. Expirada/cancelada libera as datas.

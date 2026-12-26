@@ -59,8 +59,27 @@ export function decideSwipe(
   return dx < 0 ? "left" : "right";
 }
 
+/**
+ * Índice da aba para um pathname. No APK (exportação estática com
+ * trailingSlash) o pathname vem "/favoritos/", "/reservas/" etc. —
+ * comparar exato com "/favoritos" só casava a raiz "/" e o swipe
+ * morria depois da primeira troca (bug relatado em 26/12/2026).
+ * Normaliza barra final e sufixo index.html antes de comparar.
+ */
+export function tabIndexForPathname(pathname: string): number {
+  let normalized = pathname.replace(/\/index\.html$/, "");
+  if (normalized.length > 1) normalized = normalized.replace(/\/+$/, "");
+  if (normalized === "") normalized = "/";
+  return TABS.findIndex((tab) => tab.path === normalized);
+}
+
+// Links e botões NÃO entram aqui: nas abas de lista (Favoritos,
+// Reservas, Mensagens) quase toda a tela é card clicável e descartar
+// o gesto neles matava o swipe. O gesto só vira troca se andar na
+// horizontal além do limiar; nesse caso o clique que viria depois é
+// suprimido (ver onClickCapture). Toque parado continua clicando.
 const IGNORE_SELECTOR =
-  'a, button, input, textarea, select, [role="dialog"], [data-no-swipe], .leaflet-container';
+  'input, textarea, select, [role="dialog"], [data-no-swipe], .leaflet-container';
 
 function hasHorizontalScrollAncestor(target: HTMLElement): boolean {
   let el: HTMLElement | null = target;
@@ -87,10 +106,11 @@ export default function SwipeTabs({
   const loggedIn = Boolean(user && !user.isGuest);
   const [announcement, setAnnouncement] = useState("");
   const start = useRef<{ x: number; y: number; time: number } | null>(null);
+  const suppressClickUntil = useRef(0);
   const [direction, setDirection] = useState<"left" | "right" | null>(null);
 
   void preferences;
-  const tabIndex = TABS.findIndex((tab) => tab.path === pathname);
+  const tabIndex = tabIndexForPathname(pathname);
 
   useEffect(() => {
     if (direction) {
@@ -131,6 +151,9 @@ export default function SwipeTabs({
     const nextIndex = swipeDirection === "left" ? tabIndex + 1 : tabIndex - 1;
     if (nextIndex < 0 || nextIndex >= TABS.length) return;
     const next = TABS[nextIndex];
+    // O toque que arrastou gera um clique ao soltar; sem suprimir,
+    // o card sob o dedo abriria junto com a troca de aba.
+    suppressClickUntil.current = Date.now() + 500;
     setDirection(swipeDirection);
 
     if (next.path === "/perfil" && !loggedIn) {
@@ -142,10 +165,18 @@ export default function SwipeTabs({
     router.push(next.path);
   };
 
+  const onClickCapture = (event: React.MouseEvent) => {
+    if (Date.now() < suppressClickUntil.current) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
   return (
     <div
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
+      onClickCapture={onClickCapture}
       className={
         direction === "left"
           ? "tab-slide-left"

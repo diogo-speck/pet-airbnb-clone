@@ -50,14 +50,20 @@ function Switch({
   );
 }
 
+/** Versão exibida nas Configurações; manter igual ao versionName do
+ * android/app/build.gradle a cada APK novo, para conferir no aparelho
+ * qual versão está instalada. */
+export const APP_VERSION = "1.16";
+
 export default function Settings() {
   const { preferences, theme, update } = usePreferences();
   const contrastOn = theme === "contraste";
 
   return (
     <section
+      id="configuracoes"
       aria-labelledby="configuracoes-titulo"
-      className="mt-6 rounded-[28px] border border-line bg-white p-5 sm:p-7"
+      className="mt-6 scroll-mt-24 rounded-[28px] border border-line bg-white p-5 sm:p-7"
     >
       <h2
         id="configuracoes-titulo"
@@ -130,6 +136,10 @@ export default function Settings() {
           }
         />
       </div>
+
+      <p className="mt-2 text-xs font-bold text-muted">
+        HospedaPet versão {APP_VERSION}
+      </p>
     </section>
   );
 }

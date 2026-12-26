@@ -132,14 +132,26 @@ describe("Swipe entre abas", () => {
     expect(routerMock.push).not.toHaveBeenCalled();
   });
 
-  it("não dispara sobre botão nem em rolagem vertical", () => {
+  it("arrasto sobre botão troca de aba sem clicar; rolagem vertical não troca", () => {
+    // Nas abas de lista quase tudo é card/botão: descartar o gesto
+    // neles matava o swipe (bug de 26/12/2026). Agora o arrasto
+    // horizontal troca e o clique seguinte é suprimido.
+    const onClick = vi.fn();
     render(
       <SwipeTabs>
-        <button type="button">Reservar</button>
+        <button type="button" onClick={onClick}>
+          Reservar
+        </button>
         <p>conteúdo</p>
       </SwipeTabs>,
     );
-    swipe(screen.getByRole("button", { name: "Reservar" }), 320, 120);
+    const button = screen.getByRole("button", { name: "Reservar" });
+    swipe(button, 320, 120);
+    expect(routerMock.push).toHaveBeenCalledWith("/favoritos");
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+
+    routerMock.push.mockClear();
     swipe(screen.getByText("conteúdo"), 320, 300, 200, 420);
     expect(routerMock.push).not.toHaveBeenCalled();
   });

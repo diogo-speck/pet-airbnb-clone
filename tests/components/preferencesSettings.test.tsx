@@ -160,3 +160,98 @@ describe("Configurações no Perfil", () => {
     expect(document.documentElement.dataset.theme).toBe("contraste");
   });
 });
+
+describe("swipe nas 5 abas (pathname do APK com barra final)", () => {
+  it("tabIndexForPathname casa com e sem barra final", async () => {
+    const { tabIndexForPathname } = await import(
+      "@/app/components/pet/SwipeTabs"
+    );
+    expect(tabIndexForPathname("/")).toBe(0);
+    expect(tabIndexForPathname("/favoritos")).toBe(1);
+    expect(tabIndexForPathname("/favoritos/")).toBe(1);
+    expect(tabIndexForPathname("/reservas/")).toBe(2);
+    expect(tabIndexForPathname("/mensagens/")).toBe(3);
+    expect(tabIndexForPathname("/perfil/")).toBe(4);
+    expect(tabIndexForPathname("/mensagens/index.html")).toBe(3);
+    expect(tabIndexForPathname("/anfitriao/")).toBe(-1);
+    expect(tabIndexForPathname("/listings/treino/")).toBe(-1);
+  });
+
+  it.each([
+    ["/", "left", "/favoritos"],
+    ["/favoritos/", "left", "/reservas"],
+    ["/reservas/", "left", "/mensagens"],
+    ["/mensagens/", "left", "/perfil"],
+    ["/perfil/", "right", "/mensagens"],
+    ["/mensagens/", "right", "/reservas"],
+    ["/reservas/", "right", "/favoritos"],
+    ["/favoritos/", "right", "/"],
+  ])("de %s arrastando para %s vai para %s", (pathname, dir, expected) => {
+    navigationState.pathname = pathname;
+    render(
+      <SwipeTabs>
+        <p>conteúdo</p>
+      </SwipeTabs>,
+    );
+    const from = dir === "left" ? 320 : 80;
+    const to = dir === "left" ? 200 : 200;
+    fireEvent.touchStart(screen.getByText("conteúdo"), {
+      touches: [{ clientX: from, clientY: 300 }],
+    });
+    fireEvent.touchEnd(screen.getByText("conteúdo"), {
+      changedTouches: [{ clientX: to, clientY: 304 }],
+    });
+    // Perfil sem login abre o modal de entrar em vez de navegar.
+    if (expected === "/perfil") {
+      expect(routerMock.push).not.toHaveBeenCalledWith("/perfil");
+    } else {
+      expect(routerMock.push).toHaveBeenCalledWith(expected);
+    }
+  });
+
+  it("gesto começando sobre card/link troca de aba e suprime o clique", () => {
+    navigationState.pathname = "/favoritos/";
+    const onCardClick = vi.fn();
+    render(
+      <SwipeTabs>
+        <a href="#card" onClick={onCardClick}>
+          card do espaço
+        </a>
+      </SwipeTabs>,
+    );
+    const card = screen.getByText("card do espaço");
+    fireEvent.touchStart(card, { touches: [{ clientX: 320, clientY: 300 }] });
+    fireEvent.touchEnd(card, {
+      changedTouches: [{ clientX: 200, clientY: 304 }],
+    });
+    expect(routerMock.push).toHaveBeenCalledWith("/reservas");
+    fireEvent.click(card);
+    expect(onCardClick).not.toHaveBeenCalled();
+  });
+
+  it("toque parado sobre o card continua clicando", () => {
+    navigationState.pathname = "/favoritos/";
+    const onCardClick = vi.fn((e: React.MouseEvent) => e.preventDefault());
+    render(
+      <SwipeTabs>
+        <a href="#card" onClick={onCardClick}>
+          card parado
+        </a>
+      </SwipeTabs>,
+    );
+    const card = screen.getByText("card parado");
+    fireEvent.touchStart(card, { touches: [{ clientX: 320, clientY: 300 }] });
+    fireEvent.touchEnd(card, {
+      changedTouches: [{ clientX: 322, clientY: 301 }],
+    });
+    expect(routerMock.push).not.toHaveBeenCalled();
+    fireEvent.click(card);
+    expect(onCardClick).toHaveBeenCalled();
+  });
+
+  it("Configurações mostram a versão do app", () => {
+    render(<Settings />);
+    expect(screen.getByText(/HospedaPet versão 1\.16/)).toBeInTheDocument();
+    expect(document.getElementById("configuracoes")).not.toBeNull();
+  });
+});

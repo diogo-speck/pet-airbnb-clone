@@ -25,7 +25,7 @@ import { useDemo } from "./DemoProvider";
 export default function MobileBottomNav() {
   const pathname = usePathname() ?? "/";
   const openAuth = useAuthModal((state) => state.open);
-  const { favorites, conversations, user } = useDemo();
+  const { favorites, conversations, user, myListings } = useDemo();
   const loggedIn = Boolean(user && !user.isGuest);
   const unread = conversations.reduce((total, item) => total + item.unread, 0);
 
@@ -37,6 +37,7 @@ export default function MobileBottomNav() {
       icon: LuHouse,
       active: pathname === "/",
       badge: 0,
+      badgeLabel: "Início",
     },
     {
       key: "favoritos",
@@ -45,6 +46,10 @@ export default function MobileBottomNav() {
       icon: LuHeart,
       active: pathname.startsWith("/favoritos"),
       badge: favorites.length,
+      badgeLabel:
+        favorites.length > 0
+          ? `Favoritos, ${favorites.length} ${favorites.length === 1 ? "espaço salvo" : "espaços salvos"}`
+          : "Favoritos",
     },
     {
       key: "reservas",
@@ -53,6 +58,7 @@ export default function MobileBottomNav() {
       icon: LuCalendarDays,
       active: pathname.startsWith("/reservas"),
       badge: 0,
+      badgeLabel: "Reservas",
     },
     {
       key: "mensagens",
@@ -61,6 +67,10 @@ export default function MobileBottomNav() {
       icon: LuMessageSquare,
       active: pathname.startsWith("/mensagens"),
       badge: unread,
+      badgeLabel:
+        unread > 0
+          ? `Mensagens, ${unread} ${unread === 1 ? "não lida" : "não lidas"}`
+          : "Mensagens",
     },
   ];
 
@@ -82,13 +92,14 @@ export default function MobileBottomNav() {
               key={item.key}
               href={item.href}
               aria-current={item.active ? "page" : undefined}
+              aria-label={item.badgeLabel}
               className={itemClass(item.active)}
             >
               <span className="relative">
                 <Icon size={21} strokeWidth={2.2} aria-hidden="true" />
                 {item.badge > 0 && (
                   <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-coral px-1 text-[10px] font-extrabold leading-none text-white">
-                    {item.badge > 9 ? "9+" : item.badge}
+                    <span aria-hidden="true">{item.badge > 9 ? "9+" : item.badge}</span>
                   </span>
                 )}
               </span>
@@ -106,9 +117,22 @@ export default function MobileBottomNav() {
           <Link
             href="/perfil"
             aria-current={pathname.startsWith("/perfil") ? "page" : undefined}
+            aria-label={
+              myListings.length > 0
+                ? "Perfil, você também é anfitrião"
+                : "Perfil"
+            }
             className={itemClass(pathname.startsWith("/perfil"))}
           >
-            <LuUserRound size={21} strokeWidth={2.2} aria-hidden="true" />
+            <span className="relative">
+              <LuUserRound size={21} strokeWidth={2.2} aria-hidden="true" />
+              {myListings.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-moss ring-2 ring-cream"
+                />
+              )}
+            </span>
             <span className="truncate">Perfil</span>
             <span
               aria-hidden="true"

@@ -22,6 +22,7 @@ import {
 import { formatDistance } from "@/lib/geo";
 import { brl } from "./format";
 import HeartButton from "./HeartButton";
+import { useListingSheet } from "@/app/hooks/usePetUI";
 import { SafePhoto } from "./Photo";
 
 interface ListingCardProps {
@@ -41,6 +42,8 @@ const ListingCard: React.FC<ListingCardProps> = ({ data, distanceKm }) => {
   const check = hostBackgroundCheck(data.host);
   const specialties = listingSpecialties(data).slice(0, 2);
 
+  const openSheet = useListingSheet((state) => state.open);
+
   const goTo = (direction: 1 | -1) => {
     setIndex((current) => (current + direction + images.length) % images.length);
   };
@@ -49,6 +52,22 @@ const ListingCard: React.FC<ListingCardProps> = ({ data, distanceKm }) => {
     <article className="group relative col-span-1">
       <Link
         href={listingHref(data.id)}
+        onClick={(event) => {
+          // Clique simples abre a folha sobreposta sem trocar de
+          // página; ctrl/cmd/shift/botão do meio seguem o link
+          // normal (nova aba com a rota /listings/<slug>).
+          if (
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0
+          ) {
+            return;
+          }
+          event.preventDefault();
+          openSheet(data.id);
+        }}
         aria-label={`Ver ${data.title}`}
         className="absolute inset-0 z-10 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-4"
       />

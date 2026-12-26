@@ -41,3 +41,32 @@ export const useAuthModal = create<AuthModalState>((set) => ({
   open: (mode = "login") => set({ isOpen: true, mode }),
   close: () => set({ isOpen: false }),
 }));
+
+interface ListingSheetState {
+  listingId: string | null;
+  open: (listingId: string) => void;
+  close: () => void;
+}
+
+/**
+ * Detalhe do anúncio como folha sobreposta à lista: abrir um card não
+ * troca de página nem perde a rolagem/busca. A rota /listings/<slug>
+ * continua existindo para link compartilhado e abertura direta.
+ */
+export const useListingSheet = create<ListingSheetState>((set) => ({
+  listingId: null,
+  open: (listingId) => set({ listingId }),
+  close: () => set({ listingId: null }),
+}));
+
+interface TutorialState {
+  isOpen: boolean;
+  open: () => void;
+  close: () => void;
+}
+
+export const useTutorial = create<TutorialState>((set) => ({
+  isOpen: false,
+  open: () => set({ isOpen: true }),
+  close: () => set({ isOpen: false }),
+}));

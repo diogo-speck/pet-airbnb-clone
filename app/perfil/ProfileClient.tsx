@@ -14,7 +14,7 @@ import {
 import { useDemo } from "@/app/components/pet/DemoProvider";
 import { priceLabel } from "@/app/components/pet/format";
 import { PhotoPicker, SafePhoto } from "@/app/components/pet/Photo";
-import { useAuthModal, useHostModal } from "@/app/hooks/usePetUI";
+import { useAuthModal, useHostModal, useTutorial } from "@/app/hooks/usePetUI";
 import useScrollToTop from "@/app/hooks/useScrollToTop";
 
 /**
@@ -277,6 +277,20 @@ const ProfileClient = () => {
         )}
       </div>
 
+      <section className="mt-6 rounded-[28px] border border-line bg-white p-5 sm:p-7">
+        <h2 className="font-display text-2xl font-semibold text-ink">Primeiros passos</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Um passeio rápido por buscar, reservar, conversar e hospedar.
+        </p>
+        <button
+          type="button"
+          onClick={() => useTutorial.getState().open()}
+          className="mt-4 inline-flex h-12 items-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+        >
+          Ver tutorial
+        </button>
+      </section>
+
       <HostSummary />
 
       {loggedIn && (
@@ -292,6 +306,7 @@ const ProfileClient = () => {
               value={confirmDelete}
               onChange={(event) => setConfirmDelete(event.target.value)}
               placeholder="EXCLUIR"
+              aria-label="Digite EXCLUIR para confirmar a exclusão dos seus dados"
               className="h-11 rounded-xl border-2 border-line px-3 text-sm font-bold text-ink"
             />
             <button

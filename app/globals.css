@@ -303,3 +303,70 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Foco visível de verdade para teclado e leitor de tela */
+:focus-visible {
+  outline: 3px solid #c9472f;
+  outline-offset: 2px;
+}
+
+/* Folha do anúncio e tutorial sobem suaves */
+@keyframes sheet-in {
+  from {
+    transform: translateY(28px);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.sheet-in {
+  animation: sheet-in 0.28s ease-out;
+}
+
+/* Troca de aba por arrastar: desliza na direção do gesto */
+@keyframes tab-slide-left {
+  from {
+    transform: translateX(36px);
+    opacity: 0.35;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes tab-slide-right {
+  from {
+    transform: translateX(-36px);
+    opacity: 0.35;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.tab-slide-left {
+  animation: tab-slide-left 0.28s ease-out;
+}
+.tab-slide-right {
+  animation: tab-slide-right 0.28s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .sheet-in,
+  .tab-slide-left,
+  .tab-slide-right {
+    animation: none;
+  }
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -10,6 +10,9 @@ import { DemoProvider } from "./components/pet/DemoProvider";
 import PetFooter from "./components/pet/Footer";
 import MobileBottomNav from "./components/pet/MobileBottomNav";
 import PetNavbar from "./components/pet/Navbar";
+import ListingSheet from "./components/pet/ListingSheet";
+import SwipeTabs from "./components/pet/SwipeTabs";
+import Tutorial from "./components/pet/Tutorial";
 import SearchModal from "./components/pet/SearchModal";
 import "./globals.css";
 
@@ -37,6 +40,15 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "HospedaPet | Hospedagem pet com cara de casa",
+  icons: {
+    icon: [
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
+  manifest: "/manifest.webmanifest",
   description:
     "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Toca Sênior, Território Exótico e Santuário 1x1 no HospedaPet.",
 };
@@ -49,6 +61,12 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`${nunito.variable} ${fraunces.variable}`}>
       <body className="min-h-screen bg-cream font-sans text-ink antialiased">
+        <a
+          href="#conteudo"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-[calc(1rem+env(safe-area-inset-top))] focus:z-[70] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-sm focus:font-extrabold focus:text-cream"
+        >
+          Pular para o conteúdo
+        </a>
         <DemoProvider>
           <Toaster
             position="top-center"
@@ -74,7 +92,15 @@ export default function RootLayout({
           <Suspense fallback={null}>
             <PetNavbar />
           </Suspense>
-          <main className="min-h-[70vh] pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[calc(72px+env(safe-area-inset-top))] lg:pb-0">{children}</main>
+          <main
+            id="conteudo"
+            tabIndex={-1}
+            className="min-h-[70vh] pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[calc(72px+env(safe-area-inset-top))] outline-none lg:pb-0"
+          >
+            <SwipeTabs>{children}</SwipeTabs>
+          </main>
+          <ListingSheet />
+          <Tutorial />
           <PetFooter />
           <MobileBottomNav />
           <BackToTop />

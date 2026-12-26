@@ -323,6 +323,7 @@ const TripExtras: React.FC<TripExtrasProps> = ({
               onChange={(event) => setNote(event.target.value)}
               maxLength={300}
               placeholder="Observação rápida (opcional)"
+              aria-label="Observação rápida do check-in (opcional)"
               className="min-w-0 flex-1 rounded-xl border-2 border-line bg-white px-3 py-2 text-xs font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted/70 focus:border-coral"
             />
             <button
@@ -351,6 +352,7 @@ const TripExtras: React.FC<TripExtrasProps> = ({
           rows={2}
           maxLength={1500}
           placeholder="Ex.: Descobriu que adora bolinha de tênis. Ficou calmo com música clássica."
+          aria-label="Relatório de check-out"
           className="mt-2 w-full resize-none rounded-xl border-2 border-line bg-white px-3 py-2 text-xs font-semibold leading-relaxed text-ink outline-none placeholder:font-normal placeholder:text-muted/70 focus:border-coral"
         />
         <div className="mt-2 flex items-center justify-between gap-2">

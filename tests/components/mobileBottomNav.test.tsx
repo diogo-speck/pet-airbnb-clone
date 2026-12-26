@@ -10,6 +10,7 @@ const demo = vi.hoisted(() => ({
   favorites: [] as string[],
   conversations: [] as { unread: number }[],
   user: null as null | { isGuest?: boolean },
+  myListings: [] as unknown[],
 }));
 
 vi.mock("@/app/components/pet/DemoProvider", () => ({
@@ -20,6 +21,7 @@ beforeEach(() => {
   demo.favorites = [];
   demo.conversations = [];
   demo.user = null;
+  demo.myListings = [];
   navigationState.pathname = "/";
   useAuthModal.setState({ isOpen: false });
 });

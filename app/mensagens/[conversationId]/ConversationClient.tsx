@@ -48,9 +48,13 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
     sendMessage,
     markConversationRead,
     toggleBlockConversation,
+    reportConversation,
   } = useDemo();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reportReason, setReportReason] = useState("Comportamento inadequado");
+  const [reportDetails, setReportDetails] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
   const conversation = conversations.find((item) => item.id === conversationId);
@@ -186,11 +190,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
             </button>
             <button
               type="button"
-              onClick={() =>
-                toast(
-                  "A denúncia ainda não está disponível nesta versão. Se algo estiver errado, bloqueie o anfitrião por aqui.",
-                )
-              }
+              onClick={() => setReporting((value) => !value)}
               className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold text-coral-dark transition hover:bg-coral-soft"
             >
               <LuFlag size={13} aria-hidden="true" />
@@ -198,6 +198,51 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
             </button>
           </div>
         </header>
+        {reporting && (
+          <form
+            className="space-y-3 border-b border-line bg-coral-soft/50 px-5 py-4 sm:px-6"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void reportConversation({
+                conversationId: conversation.id,
+                listingId: conversation.listingId,
+                reason: reportReason,
+                details: reportDetails.trim() || undefined,
+              })
+                .then(() => {
+                  setReporting(false);
+                  setReportDetails("");
+                  toast.success("Denúncia registrada. Obrigado por avisar.");
+                })
+                .catch(() => undefined);
+            }}
+          >
+            <label className="block text-xs font-extrabold uppercase tracking-wide text-ink">
+              Motivo da denúncia
+              <select
+                value={reportReason}
+                onChange={(event) => setReportReason(event.target.value)}
+                className="mt-1.5 w-full rounded-xl border-2 border-line bg-white px-3 py-2.5 text-sm font-semibold text-ink"
+              >
+                <option>Comportamento inadequado</option>
+                <option>Informação falsa no anúncio</option>
+                <option>Pedido de pagamento fora do app</option>
+                <option>Preocupação com o bem-estar do pet</option>
+                <option>Outro</option>
+              </select>
+            </label>
+            <textarea
+              value={reportDetails}
+              onChange={(event) => setReportDetails(event.target.value)}
+              placeholder="Detalhes (opcional)"
+              className="w-full rounded-xl border-2 border-line bg-white px-3 py-2.5 text-sm font-semibold text-ink"
+              rows={2}
+            />
+            <button type="submit" className="rounded-full bg-coral px-5 py-2.5 text-xs font-extrabold text-white hover:bg-coral-dark">
+              Enviar denúncia
+            </button>
+          </form>
+        )}
 
         <div className="max-h-[52vh] min-h-[280px] space-y-3 overflow-y-auto bg-cream/60 px-5 py-5 sm:px-6">
           {conversation.messages.length === 0 ? (

@@ -209,9 +209,10 @@ function HostSummary() {
 
 const ProfileClient = () => {
   useScrollToTop();
-  const { user, ready, setProfilePhoto } = useDemo();
+  const { user, ready, setProfilePhoto, deleteMyData } = useDemo();
   const openAuth = useAuthModal((state) => state.open);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState("");
   const loggedIn = Boolean(user && !user.isGuest);
 
   const change = async (file: File | null) => {
@@ -277,6 +278,45 @@ const ProfileClient = () => {
       </div>
 
       <HostSummary />
+
+      {loggedIn && (
+        <section className="mt-6 rounded-[28px] border border-coral/40 bg-white p-5 sm:p-7">
+          <h2 className="font-display text-2xl font-semibold text-ink">Excluir meus dados</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            Apaga pets, reservas, espaços, mensagens, favoritos e avaliações
+            da sua conta e encerra a sessão. Não dá para desfazer. Para
+            confirmar, digite EXCLUIR.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <input
+              value={confirmDelete}
+              onChange={(event) => setConfirmDelete(event.target.value)}
+              placeholder="EXCLUIR"
+              className="h-11 rounded-xl border-2 border-line px-3 text-sm font-bold text-ink"
+            />
+            <button
+              type="button"
+              disabled={confirmDelete !== "EXCLUIR" || busy}
+              onClick={() => {
+                setBusy(true);
+                void deleteMyData()
+                  .then(() => toast.success("Seus dados foram excluídos."))
+                  .catch((error) =>
+                    toast.error(error instanceof Error ? error.message : "Não foi possível excluir."),
+                  )
+                  .finally(() => setBusy(false));
+              }}
+              className="h-11 rounded-xl bg-coral px-5 text-sm font-extrabold text-white disabled:opacity-40"
+            >
+              Excluir meus dados
+            </button>
+          </div>
+          <p className="mt-3 text-xs text-muted">
+            Veja também os <Link href="/termos" className="font-bold underline">Termos de Uso</Link> e a{" "}
+            <Link href="/privacidade" className="font-bold underline">Privacidade e LGPD</Link>.
+          </p>
+        </section>
+      )}
     </div>
   );
 };

@@ -33,6 +33,7 @@ import {
   formatRangeShort,
 } from "./format";
 import PetCalendar from "./PetCalendar";
+import { paymentExpiresAt } from "@/lib/payments";
 
 interface BookingCardProps {
   listing: PetListing;
@@ -89,8 +90,13 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
     }
     setSaving(true);
     try {
-      await addTrip({
+      const trip = await addTrip({
       listingId: listing.id,
+      hostId: listing.host.id,
+      subtotalPrice: totals.subtotal,
+      status: "aguardando_pagamento",
+      paymentStatus: "pendente",
+      paymentExpiresAt: paymentExpiresAt(new Date()).toISOString(),
       startDate: start.toISOString(),
       endDate: end.toISOString(),
       totalPrice: totals.total,
@@ -101,8 +107,8 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
         petIds: effectivePetId ? [effectivePetId] : undefined,
         careNotes: careNotes.trim() || undefined,
       });
-      toast.success("Reserva confirmada. Seu pet vai amar!");
-      router.push("/reservas");
+      toast.success("Reserva criada. Falta concluir o pagamento.");
+      router.push(`/pagamento?reserva=${encodeURIComponent(trip.id)}`);
     } catch {
       // O provider já avisou o erro; fica na tela para tentar de novo.
     } finally {
@@ -385,8 +391,9 @@ const BookingCard: React.FC<BookingCardProps> = ({ listing }) => {
             className="mt-0.5 shrink-0 text-moss"
             aria-hidden="true"
           />
-          Garantia HospedaPet incluída: Plano B pré-aprovado na mesma região e
-          pagamento simulado. A reserva fica salva na sua conta.
+          A reserva só é confirmada após a confirmação do pagamento. O
+          provedor ainda não está configurado: o checkout roda em modo
+          simulado (sandbox), sem cobrança real.
         </p>
       </div>
     </div>

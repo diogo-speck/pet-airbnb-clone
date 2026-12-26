@@ -23,6 +23,12 @@ export interface StoredTrip {
   demo?: boolean;
   service?: ServiceId;
   payment?: "pix" | "cartao";
+  /** Dono do espaço (para o split do pagamento), quando conhecido. */
+  hostId?: string;
+  subtotalPrice?: number;
+  status?: "aguardando_pagamento" | "confirmada" | "cancelada" | "expirada" | "concluida";
+  paymentStatus?: "pendente" | "pago" | "falhou" | "expirado" | "reembolsado" | "parcialmente_reembolsado";
+  paymentExpiresAt?: string;
   petIds?: string[];
   careNotes?: string;
   backupListingId?: string;

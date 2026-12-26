@@ -15,6 +15,11 @@ import {
   type SupabaseCatalogConfig,
   type SupabaseListingRow,
 } from "@/lib/supabase-catalog";
+import {
+  paymentExpiresAt,
+  paymentIdempotencyKey,
+  quotePayment,
+} from "@/lib/payments";
 
 /**
  * Login e escrita real no Supabase, direto do navegador:
@@ -363,6 +368,10 @@ export function rowToTrip(row: Row): StoredTrip {
     shareToken: (row.shareToken as string) ?? undefined,
     reportNotes: (row.reportNotes as string) ?? undefined,
     checkins: parseJson<StoredTrip["checkins"]>(row.checkins),
+    status: (row.status as StoredTrip["status"]) ?? "confirmada",
+    paymentStatus:
+      (row.paymentStatus as StoredTrip["paymentStatus"]) ?? "pago",
+    paymentExpiresAt: (row.paymentExpiresAt as string) ?? undefined,
   };
 }
 
@@ -498,9 +507,101 @@ export const account = {
         careNotes: trip.careNotes ?? null,
         backupListingId: trip.backupListingId ?? null,
         shareToken: trip.shareToken ?? null,
+        status: trip.status ?? "confirmada",
+        paymentStatus: trip.paymentStatus ?? "pago",
+        paymentExpiresAt: trip.paymentExpiresAt ?? null,
       }),
     });
-    return rows[0] ? rowToTrip(rows[0]) : trip;
+    const saved = rows[0] ? rowToTrip(rows[0]) : trip;
+    if (trip.status === "aguardando_pagamento") {
+      // Cobrança pendente registrada com split; confirmação só pelo
+      // provedor (webhook) ou RPC de sandbox — nunca pelo cliente.
+      // Idempotência: mesma chave no retry, sem duplicar.
+      const subtotal =
+        trip.subtotalPrice ?? Math.round(trip.totalPrice / 1.1);
+      const quote = quotePayment(subtotal);
+      await rest(session, "Payment?on_conflict=idempotencyKey", {
+        method: "POST",
+        headers: {
+          Prefer: "resolution=ignore-duplicates,return=minimal",
+        },
+        body: JSON.stringify({
+          id: `pay-${trip.id}`,
+          reservationId: trip.id,
+          payerId: session.userId,
+          hostId: trip.hostId ?? session.userId,
+          provider: "simulado",
+          providerChargeId: `sim-${paymentIdempotencyKey(trip.id)}`,
+          method: trip.payment ?? "pix",
+          status: "pendente",
+          subtotalCents: quote.subtotalCents,
+          platformFeeCents: quote.platformFeeCents,
+          hostPayoutCents: quote.hostPayoutCents,
+          totalCents: quote.totalCents,
+          idempotencyKey: paymentIdempotencyKey(trip.id),
+          expiresAt:
+            trip.paymentExpiresAt ??
+            paymentExpiresAt(new Date()).toISOString(),
+        }),
+      });
+    }
+    return { ...saved, hostId: trip.hostId, subtotalPrice: trip.subtotalPrice };
+  },
+
+  /** Confirmação simulada (sandbox) via RPC; em produção é o webhook. */
+  async confirmSimulatedPayment(session: SupabaseSession, tripId: string) {
+    await rest(session, "rpc/confirm_simulated_payment", {
+      method: "POST",
+      body: JSON.stringify({ p_payment_id: `pay-${tripId}` }),
+    });
+  },
+
+  /** Cancelamento de reserva paga com reembolso simulado registrado. */
+  async cancelPaidTrip(
+    session: SupabaseSession,
+    tripId: string,
+    refundCents: number,
+  ) {
+    await rest(session, "rpc/cancel_paid_reservation", {
+      method: "POST",
+      body: JSON.stringify({
+        p_reservation_id: tripId,
+        p_refund_cents: refundCents,
+      }),
+    });
+  },
+
+  /** Denúncia real registrada para moderação. */
+  async reportConversation(
+    session: SupabaseSession,
+    input: {
+      conversationId: string;
+      listingId?: string;
+      reason: string;
+      details?: string;
+    },
+  ) {
+    await rest(session, "Report", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        id: `rep-${crypto.randomUUID()}`,
+        reporterId: session.userId,
+        conversationId: input.conversationId,
+        listingId: input.listingId ?? null,
+        reason: input.reason,
+        details: input.details ?? null,
+        status: "aberta",
+      }),
+    });
+  },
+
+  /** Exclui os dados do usuário (LGPD) via RPC; sessão é encerrada fora. */
+  async deleteMyData(session: SupabaseSession) {
+    await rest(session, "rpc/delete_my_data", {
+      method: "POST",
+      body: "{}",
+    });
   },
 
   async patchTrip(

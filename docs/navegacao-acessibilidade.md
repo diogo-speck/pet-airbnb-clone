@@ -92,3 +92,32 @@ até adicionar um modo alto contraste que funciona como dark mode").
   musgo. Contraste calculado: texto principal 16,9:1 (fundo) e
   15,0:1 (card), secundário 9,4:1, coral texto 8,4:1, branco sobre
   coral 4,7:1, foco amarelo 13,0:1 — acima do WCAG AA.
+
+## Ajuste 26/12/2026 (v18): Mensagens→Perfil, sensibilidade única e transição
+
+Pedido do Diogo após testar o v17: de Mensagens para o Perfil o
+arrasto "travou um pouco, só em cima do card estava indo"; deixar só
+o modo mais sensível; e uma transição durante o arrasto, "loading
+screen com fade" na cor principal — esclarecido: o bege/creme no tema
+claro e a cor correspondente no escuro.
+
+- **Causa do travamento**: o gesto era escutado só no contêiner do
+  conteúdo da página. Em Mensagens com poucas conversas o conteúdo é
+  curto e a área vazia abaixo dos cards fica fora desse contêiner —
+  arrastar ali não fazia nada; sobre o card funcionava. Correção: o
+  gesto é escutado na janela (header, barra inferior, rodapé,
+  diálogos, campos, mapa e rolagem horizontal própria continuam de
+  fora), então pega em qualquer área da tela, ida e volta.
+- **Sensibilidade única**: saiu a opção Normal das Configurações;
+  fica o modo mais sensível (32px ou flick de 16px). Quem tinha
+  Normal guardado migra sozinho (campo antigo ignorado na leitura).
+  O interruptor liga/desliga do arrastar continua.
+- **Transição**: camada bege/creme (`bg-cream`, que no alto
+  contraste vira o fundo escuro correspondente) com a pata no centro,
+  em fade acompanhando o dedo (progresso até ~120px de arrasto). Ao
+  passar do limiar e soltar, completa o fade e a aba troca por baixo
+  dela, que sai em fade na tela nova — sem renderizar as outras
+  abas, só opacity/transform, sem re-render por movimento. Soltando
+  antes, volta suave. `prefers-reduced-motion`: sem camada, troca
+  direta. Aba nova anunciada para leitor de tela; clique após o
+  arrasto segue suprimido.

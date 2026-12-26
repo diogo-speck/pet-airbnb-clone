@@ -1,11 +1,12 @@
 "use client";
 
-import { usePreferences, type SwipeSensitivity } from "./preferences";
+import { usePreferences } from "./preferences";
 
 /**
  * Configurações do aparelho, no Perfil: arrastar para trocar de aba
- * (liga/desliga + sensibilidade) e alto contraste (modo escuro),
- * liga/desliga. Tudo persistido neste aparelho e aplicado na hora.
+ * (liga/desliga; sensibilidade única, a mais sensível) e alto
+ * contraste (modo escuro), liga/desliga. Tudo persistido neste
+ * aparelho e aplicado na hora.
  */
 function Switch({
   label,
@@ -53,7 +54,7 @@ function Switch({
 /** Versão exibida nas Configurações; manter igual ao versionName do
  * android/app/build.gradle a cada APK novo, para conferir no aparelho
  * qual versão está instalada. */
-export const APP_VERSION = "1.16";
+export const APP_VERSION = "1.17";
 
 export default function Settings() {
   const { preferences, theme, update } = usePreferences();
@@ -83,45 +84,6 @@ export default function Settings() {
           onChange={(next) => update({ swipeEnabled: next })}
         />
 
-        {preferences.swipeEnabled && (
-          <fieldset className="py-4">
-            <legend className="text-sm font-extrabold text-ink">
-              Sensibilidade do arrastar
-            </legend>
-            <p className="mt-0.5 text-sm leading-relaxed text-muted">
-              Alta reage a arrastos mais curtos e rápidos.
-            </p>
-            <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Sensibilidade do arrastar">
-              {(
-                [
-                  { value: "normal", label: "Normal" },
-                  { value: "alta", label: "Alta" },
-                ] as { value: SwipeSensitivity; label: string }[]
-              ).map((option) => {
-                const selected =
-                  preferences.swipeSensitivity === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() =>
-                      update({ swipeSensitivity: option.value })
-                    }
-                    className={`h-11 rounded-xl border-2 px-5 text-sm font-extrabold transition ${
-                      selected
-                        ? "border-coral bg-coral text-white"
-                        : "border-line bg-white text-ink hover:border-coral"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-        )}
 
         <Switch
           label="Alto contraste (modo escuro)"

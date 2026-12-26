@@ -4,27 +4,26 @@ import { useEffect, useState } from "react";
 
 /**
  * Preferências do aparelho (Configurações no Perfil): arrastar para
- * trocar de aba, sensibilidade do gesto e alto contraste (modo
- * escuro). Ficam no localStorage deste aparelho. O tema, enquanto a
+ * trocar de aba e alto contraste (modo escuro). O arrasto tem
+ * sensibilidade única, a mais sensível (a opção Normal saiu em
+ * 26/12/2026; quem tinha Normal guardado migra sozinho, o campo
+ * antigo é ignorado na leitura). Ficam no localStorage deste aparelho. O tema, enquanto a
  * pessoa nunca escolheu, segue o sistema; ao ligar/desligar o
  * interruptor a escolha dela passa a valer e fica guardada.
  */
 export const PREFERENCES_KEY = "hospedapet:preferencias-v1";
 const EVENT = "hospedapet:preferencias";
 
-export type SwipeSensitivity = "normal" | "alta";
 export type ThemeChoice = "claro" | "contraste";
 
 export interface Preferences {
   swipeEnabled: boolean;
-  swipeSensitivity: SwipeSensitivity;
   /** null = nunca escolheu: segue o sistema. */
   theme: ThemeChoice | null;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   swipeEnabled: true,
-  swipeSensitivity: "alta",
   theme: null,
 };
 
@@ -34,8 +33,6 @@ export function parsePreferences(raw: string | null): Preferences {
     const parsed = JSON.parse(raw) as Partial<Preferences>;
     return {
       swipeEnabled: parsed.swipeEnabled !== false,
-      swipeSensitivity:
-        parsed.swipeSensitivity === "normal" ? "normal" : "alta",
       theme:
         parsed.theme === "claro" || parsed.theme === "contraste"
           ? parsed.theme

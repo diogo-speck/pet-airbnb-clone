@@ -1,9 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Settings from "@/app/components/pet/Settings";
-import SwipeTabs, { decideSwipe } from "@/app/components/pet/SwipeTabs";
+import SwipeTabs, {
+  decideSwipe,
+  swipeProgress,
+} from "@/app/components/pet/SwipeTabs";
 import {
   effectiveTheme,
   parsePreferences,
@@ -12,15 +15,21 @@ import {
 } from "@/app/components/pet/preferences";
 import { navigationState, routerMock } from "../helpers/mocks";
 
-vi.mock("@/app/components/pet/DemoProvider", () => ({
-  useDemo: () => ({ user: null }),
+const demo = vi.hoisted(() => ({
+  user: null as null | { isGuest?: boolean },
 }));
 
-function setSystemDark(dark: boolean) {
+vi.mock("@/app/components/pet/DemoProvider", () => ({
+  useDemo: () => demo,
+}));
+
+function setSystemDark(dark: boolean, reducedMotion = true) {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: (query: string) => ({
-      matches: dark && query.includes("dark"),
+      matches:
+        (dark && query.includes("dark")) ||
+        (reducedMotion && query.includes("reduced-motion")),
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
@@ -30,6 +39,7 @@ function setSystemDark(dark: boolean) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  demo.user = null;
   delete document.documentElement.dataset.theme;
   navigationState.pathname = "/";
   routerMock.push.mockClear();
@@ -40,33 +50,36 @@ beforeEach(() => {
   setSystemDark(false);
 });
 
-describe("decideSwipe (mais sensível)", () => {
-  it("arrasto curto de 40px já troca na sensibilidade alta", () => {
-    expect(decideSwipe(-40, 6, 300, "alta")).toBe("left");
-    expect(decideSwipe(40, 6, 300, "alta")).toBe("right");
-    // Antes precisava de 72px; no normal, 40px devagar não troca.
-    expect(decideSwipe(-40, 6, 400, "normal")).toBeNull();
+describe("decideSwipe (sensibilidade única, a mais sensível)", () => {
+  it("arrasto curto de 40px já troca", () => {
+    expect(decideSwipe(-40, 6, 300)).toBe("left");
+    expect(decideSwipe(40, 6, 300)).toBe("right");
   });
 
   it("flick curto e rápido troca mesmo abaixo da distância", () => {
-    expect(decideSwipe(-20, 4, 60, "alta")).toBe("left");
-    expect(decideSwipe(-28, 4, 70, "normal")).toBe("left");
+    expect(decideSwipe(-20, 4, 60)).toBe("left");
     // Curto e devagar não é flick.
-    expect(decideSwipe(-20, 4, 400, "alta")).toBeNull();
+    expect(decideSwipe(-20, 4, 400)).toBeNull();
   });
 
   it("rolagem vertical e gesto lento demais não trocam", () => {
-    expect(decideSwipe(-90, 120, 300, "alta")).toBeNull();
-    expect(decideSwipe(-40, 40, 300, "alta")).toBeNull();
-    expect(decideSwipe(-120, 5, 900, "alta")).toBeNull();
+    expect(decideSwipe(-90, 120, 300)).toBeNull();
+    expect(decideSwipe(-40, 40, 300)).toBeNull();
+    expect(decideSwipe(-120, 5, 900)).toBeNull();
+  });
+
+  it("progresso da transição acompanha o arrasto até 120px", () => {
+    expect(swipeProgress(0)).toBe(0);
+    expect(swipeProgress(-60)).toBe(0.5);
+    expect(swipeProgress(120)).toBe(1);
+    expect(swipeProgress(-300)).toBe(1);
   });
 });
 
 describe("preferências persistidas", () => {
-  it("padrão: swipe ligado, sensibilidade alta, tema segue o sistema", () => {
+  it("padrão: swipe ligado, tema segue o sistema", () => {
     const prefs = parsePreferences(null);
     expect(prefs.swipeEnabled).toBe(true);
-    expect(prefs.swipeSensitivity).toBe("alta");
     expect(prefs.theme).toBeNull();
     expect(effectiveTheme(prefs, true)).toBe("contraste");
     expect(effectiveTheme(prefs, false)).toBe("claro");
@@ -122,14 +135,21 @@ describe("Configurações no Perfil", () => {
     expect(routerMock.push).toHaveBeenCalledWith("/favoritos");
   });
 
-  it("sensibilidade normal/alta persiste", async () => {
+  it("sem opção de sensibilidade; Normal guardado migra para o sensível", () => {
+    window.localStorage.setItem(
+      PREFERENCES_KEY,
+      JSON.stringify({ swipeEnabled: true, swipeSensitivity: "normal" }),
+    );
     render(<Settings />);
-    const alta = screen.getByRole("radio", { name: "Alta" });
-    const normal = screen.getByRole("radio", { name: "Normal" });
-    expect(alta).toHaveAttribute("aria-checked", "true");
-    await userEvent.click(normal);
-    expect(normal).toHaveAttribute("aria-checked", "true");
-    expect(readPreferences().swipeSensitivity).toBe("normal");
+    expect(
+      screen.queryByRole("radio", { name: "Normal" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("radio", { name: "Alta" }),
+    ).not.toBeInTheDocument();
+    // O campo antigo é ignorado e o gesto segue o mais sensível.
+    expect(readPreferences().swipeEnabled).toBe(true);
+    expect(decideSwipe(-40, 6, 300)).toBe("left");
   });
 
   it("alto contraste liga/desliga no interruptor, aplica e persiste", async () => {
@@ -251,7 +271,118 @@ describe("swipe nas 5 abas (pathname do APK com barra final)", () => {
 
   it("Configurações mostram a versão do app", () => {
     render(<Settings />);
-    expect(screen.getByText(/HospedaPet versão 1\.16/)).toBeInTheDocument();
+    expect(screen.getByText(/HospedaPet versão 1\.17/)).toBeInTheDocument();
     expect(document.getElementById("configuracoes")).not.toBeNull();
+  });
+  it("Mensagens -> Perfil começando na área vazia fora do conteúdo", () => {
+    // Regressão 26/12/2026: em Mensagens o conteúdo é curto e a área
+    // vazia abaixo dos cards ficava fora do contêiner do gesto — só
+    // arrastando sobre o card trocava. O gesto agora é da janela.
+    demo.user = { isGuest: false };
+    navigationState.pathname = "/mensagens/";
+    render(
+      <>
+        <SwipeTabs>
+          <p>card de conversa</p>
+        </SwipeTabs>
+        <div>área vazia abaixo dos cards</div>
+      </>,
+    );
+    const empty = screen.getByText("área vazia abaixo dos cards");
+    fireEvent.touchStart(empty, {
+      touches: [{ clientX: 320, clientY: 600 }],
+    });
+    fireEvent.touchEnd(empty, {
+      changedTouches: [{ clientX: 200, clientY: 604 }],
+    });
+    expect(routerMock.push).toHaveBeenCalledWith("/perfil");
+  });
+
+  it("Perfil -> Mensagens começando fora de card", () => {
+    demo.user = { isGuest: false };
+    navigationState.pathname = "/perfil/";
+    render(
+      <>
+        <SwipeTabs>
+          <p>meu perfil</p>
+        </SwipeTabs>
+        <div>área vazia do perfil</div>
+      </>,
+    );
+    const empty = screen.getByText("área vazia do perfil");
+    fireEvent.touchStart(empty, {
+      touches: [{ clientX: 80, clientY: 600 }],
+    });
+    fireEvent.touchEnd(empty, {
+      changedTouches: [{ clientX: 200, clientY: 604 }],
+    });
+    expect(routerMock.push).toHaveBeenCalledWith("/mensagens");
+  });
+
+  it("transição bege acompanha o arrasto e completa ao soltar", () => {
+    setSystemDark(false, false);
+    demo.user = { isGuest: false };
+    navigationState.pathname = "/mensagens/";
+    vi.useFakeTimers();
+    try {
+      render(
+        <SwipeTabs>
+          <p>conversas</p>
+        </SwipeTabs>,
+      );
+      const overlay = screen.getByTestId("swipe-transition");
+      expect(overlay.className).toContain("bg-cream");
+      const el = screen.getByText("conversas");
+      fireEvent.touchStart(el, {
+        touches: [{ clientX: 320, clientY: 300 }],
+      });
+      fireEvent.touchMove(el, {
+        touches: [{ clientX: 260, clientY: 304 }],
+      });
+      // 60px de arrasto = metade do fade.
+      expect(overlay.style.opacity).toBe("0.5");
+      fireEvent.touchEnd(el, {
+        changedTouches: [{ clientX: 200, clientY: 304 }],
+      });
+      // Completa o fade antes de trocar; a aba nova é anunciada.
+      expect(overlay.style.opacity).toBe("1");
+      expect(routerMock.push).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(routerMock.push).toHaveBeenCalledWith("/perfil");
+      expect(screen.getByText("Perfil")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("soltar antes do limiar desfaz a transição sem trocar", () => {
+    setSystemDark(false, false);
+    navigationState.pathname = "/mensagens/";
+    render(
+      <SwipeTabs>
+        <p>conversas</p>
+      </SwipeTabs>,
+    );
+    const overlay = screen.getByTestId("swipe-transition");
+    const el = screen.getByText("conversas");
+    vi.useFakeTimers();
+    try {
+      fireEvent.touchStart(el, { touches: [{ clientX: 320, clientY: 300 }] });
+      fireEvent.touchMove(el, { touches: [{ clientX: 300, clientY: 302 }] });
+      expect(Number(overlay.style.opacity)).toBeGreaterThan(0);
+      // 20px devagar: abaixo da distância e sem velocidade de flick.
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      fireEvent.touchEnd(el, {
+        changedTouches: [{ clientX: 300, clientY: 302 }],
+      });
+      expect(overlay.style.opacity).toBe("0");
+      expect(routerMock.push).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

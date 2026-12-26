@@ -26,6 +26,17 @@ beforeEach(() => {
     value: 390,
     configurable: true,
   });
+  // Sem animação nos testes: a troca de aba é direta (a camada de
+  // transição tem teste próprio em preferencesSettings).
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (query: string) => ({
+      matches: query.includes("reduced-motion"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }),
+  });
 });
 
 describe("Tutorial de primeira abertura", () => {

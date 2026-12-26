@@ -10,6 +10,10 @@ import { DemoProvider } from "./components/pet/DemoProvider";
 import PetFooter from "./components/pet/Footer";
 import MobileBottomNav from "./components/pet/MobileBottomNav";
 import PetNavbar from "./components/pet/Navbar";
+import ListingSheet from "./components/pet/ListingSheet";
+import SwipeTabs from "./components/pet/SwipeTabs";
+import Tutorial from "./components/pet/Tutorial";
+import { THEME_BOOT_SCRIPT } from "./components/pet/preferences";
 import SearchModal from "./components/pet/SearchModal";
 import "./globals.css";
 
@@ -37,6 +41,12 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "HospedaPet | Hospedagem pet com cara de casa",
+  icons: {
+    // SVG da pata (mesma forma do header); PNGs são gerados por
+    // scripts/gerar-icone.py para o APK/PWA quando necessário.
+    icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }],
+  },
+  manifest: "/manifest.webmanifest",
   description:
     "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Toca Sênior, Território Exótico e Santuário 1x1 no HospedaPet.",
 };
@@ -47,8 +57,23 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={`${nunito.variable} ${fraunces.variable}`}>
+    <html
+        lang="pt-BR"
+        suppressHydrationWarning
+        className={`${nunito.variable} ${fraunces.variable}`}
+      >
+        <head>
+          {/* Tema (alto contraste) aplicado antes da primeira pintura,
+              sem piscar claro -> escuro ao abrir. */}
+          <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        </head>
       <body className="min-h-screen bg-cream font-sans text-ink antialiased">
+        <a
+          href="#conteudo"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-[calc(1rem+env(safe-area-inset-top))] focus:z-[70] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-sm focus:font-extrabold focus:text-cream"
+        >
+          Pular para o conteúdo
+        </a>
         <DemoProvider>
           <Toaster
             position="top-center"
@@ -74,7 +99,15 @@ export default function RootLayout({
           <Suspense fallback={null}>
             <PetNavbar />
           </Suspense>
-          <main className="min-h-[70vh] pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[calc(72px+env(safe-area-inset-top))] lg:pb-0">{children}</main>
+          <main
+            id="conteudo"
+            tabIndex={-1}
+            className="min-h-[70vh] pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[calc(72px+env(safe-area-inset-top))] outline-none lg:pb-0"
+          >
+            <SwipeTabs>{children}</SwipeTabs>
+          </main>
+          <ListingSheet />
+          <Tutorial />
           <PetFooter />
           <MobileBottomNav />
           <BackToTop />

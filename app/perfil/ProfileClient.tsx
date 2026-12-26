@@ -9,12 +9,14 @@ import {
   LuHouse,
   LuPause,
   LuPlus,
+  LuSettings,
 } from "react-icons/lu";
 
 import { useDemo } from "@/app/components/pet/DemoProvider";
 import { priceLabel } from "@/app/components/pet/format";
 import { PhotoPicker, SafePhoto } from "@/app/components/pet/Photo";
-import { useAuthModal, useHostModal } from "@/app/hooks/usePetUI";
+import Settings from "@/app/components/pet/Settings";
+import { useAuthModal, useHostModal, useTutorial } from "@/app/hooks/usePetUI";
 import useScrollToTop from "@/app/hooks/useScrollToTop";
 
 /**
@@ -234,9 +236,18 @@ const ProfileClient = () => {
       <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-coral-dark">
         Sua conta
       </p>
-      <h1 className="mt-2 font-display text-[38px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[46px]">
-        Meu perfil
-      </h1>
+      <div className="mt-2 flex items-center justify-between gap-4">
+        <h1 className="font-display text-[38px] font-semibold leading-none tracking-[-0.03em] text-ink sm:text-[46px]">
+          Meu perfil
+        </h1>
+        <a
+          href="#configuracoes"
+          className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl border-2 border-line bg-white px-4 text-sm font-extrabold text-ink transition hover:border-coral"
+        >
+          <LuSettings aria-hidden="true" className="text-lg" />
+          Configurações
+        </a>
+      </div>
 
       <div className="mt-8 rounded-[28px] border border-line bg-white p-5 shadow-[0_12px_34px_rgba(34,48,42,0.07)] sm:p-7">
         {!ready ? (
@@ -277,6 +288,22 @@ const ProfileClient = () => {
         )}
       </div>
 
+      <Settings />
+
+      <section className="mt-6 rounded-[28px] border border-line bg-white p-5 sm:p-7">
+        <h2 className="font-display text-2xl font-semibold text-ink">Primeiros passos</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Um passeio rápido por buscar, reservar, conversar e hospedar.
+        </p>
+        <button
+          type="button"
+          onClick={() => useTutorial.getState().open()}
+          className="mt-4 inline-flex h-12 items-center rounded-xl bg-coral px-6 text-sm font-extrabold text-white transition hover:bg-coral-dark"
+        >
+          Ver tutorial
+        </button>
+      </section>
+
       <HostSummary />
 
       {loggedIn && (
@@ -292,6 +319,7 @@ const ProfileClient = () => {
               value={confirmDelete}
               onChange={(event) => setConfirmDelete(event.target.value)}
               placeholder="EXCLUIR"
+              aria-label="Digite EXCLUIR para confirmar a exclusão dos seus dados"
               className="h-11 rounded-xl border-2 border-line px-3 text-sm font-bold text-ink"
             />
             <button

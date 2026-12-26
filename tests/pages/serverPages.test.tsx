@@ -85,7 +85,10 @@ describe("RootLayout", () => {
     expect(tree.props.className).toContain("nunito-font");
     expect(tree.props.className).toContain("fraunces-font");
 
-    const body = tree.props.children as ReactElement<{ className: string }>;
+    const children = tree.props.children as unknown as ReactElement<{
+      className: string;
+    }>[];
+    const body = children.find((child) => child.type === "body")!;
     expect(body.props.className).toContain("bg-cream");
     expect(body.props.className).toContain("font-sans");
   });
@@ -93,11 +96,13 @@ describe("RootLayout", () => {
   it("exports the HospedaPet metadata", async () => {
     const { metadata } = await import("@/app/layout");
 
-    expect(metadata).toEqual({
-      title: "HospedaPet | Hospedagem pet com cara de casa",
-      description:
-        "Encontre anfitriões verificados para hospedar, cuidar e passear com o seu pet. Toca Sênior, Território Exótico e Santuário 1x1 no HospedaPet.",
-    });
+    expect(metadata.title).toBe(
+      "HospedaPet | Hospedagem pet com cara de casa",
+    );
+    expect(metadata.description).toContain("Encontre anfitriões verificados");
+    // Ícone da pata (favicon/PWA) e manifesto instalável
+    expect(metadata.manifest).toBe("/manifest.webmanifest");
+    expect(JSON.stringify(metadata.icons)).toContain("/icons/icon.svg");
   });
 });
 

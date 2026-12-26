@@ -86,3 +86,21 @@ describe("perfil com anfitrião", () => {
     expect(useHostModal.getState().isOpen).toBe(true);
   });
 });
+
+describe("descoberta das Configurações no Perfil", () => {
+  it("botão Configurações no topo aponta para a seção, antes de Primeiros passos", () => {
+    render(<ProfileClient />);
+    const link = screen.getByRole("link", { name: /Configurações/ });
+    expect(link).toHaveAttribute("href", "#configuracoes");
+    const settings = document.getElementById("configuracoes");
+    expect(settings).not.toBeNull();
+    const primeiros = screen.getByRole("heading", {
+      name: "Primeiros passos",
+    });
+    // Configurações vem antes de Primeiros passos no documento.
+    expect(
+      settings!.compareDocumentPosition(primeiros) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});

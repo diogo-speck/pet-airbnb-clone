@@ -235,6 +235,7 @@ const ConversationClient: React.FC<ConversationClientProps> = ({
               value={reportDetails}
               onChange={(event) => setReportDetails(event.target.value)}
               placeholder="Detalhes (opcional)"
+              aria-label="Detalhes da denúncia (opcional)"
               className="w-full rounded-xl border-2 border-line bg-white px-3 py-2.5 text-sm font-semibold text-ink"
               rows={2}
             />
